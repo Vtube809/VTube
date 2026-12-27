@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#210047">
+<meta name="description" content="VTube — Watch, Create, Share">
+<link rel="manifest" href="manifest.webmanifest">
+<title>VTube — Watch • Create • Share</title>
+<style>
+:root{--bg:#100020;--panel:#210047;--panel2:#310064;--pink:#e52cff;--purple:#8b28ff;--gold:#ffd45a;--muted:#bba8d0;--white:#fff}
+*{box-sizing:border-box} body{margin:0;background:linear-gradient(145deg,#100020,#23004a 55%,#100020);color:var(--white);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+button,input{font:inherit} button{cursor:pointer;border:0}
+header{position:sticky;top:0;z-index:5;background:#18002deF;border-bottom:1px solid #63318b;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+.brand{font-size:25px;font-weight:900;letter-spacing:-1px}.brand b{color:#ff5adf}.coin{background:#3b1764;border:1px solid #8f55c8;border-radius:30px;padding:7px 11px;font-weight:700}
+.install{margin:12px;background:linear-gradient(90deg,#4c0c8e,#8b28ff);border:1px solid #d49aff;border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.install small{display:block;color:#eadcff}.btn{background:linear-gradient(90deg,#a000f5,#6b21d7);color:white;border-radius:12px;padding:10px 15px;font-weight:800}.btn.secondary{background:#3a1a58;border:1px solid #8752ad}.tabs{display:flex;gap:8px;padding:8px 12px;overflow:auto}.tab{white-space:nowrap;background:#321451;color:#e9d8ff;padding:9px 15px;border-radius:22px}.tab.active{background:#a020ff;color:#fff}
+main{max-width:760px;margin:auto;padding-bottom:90px}.section{padding:10px 12px}.video{position:relative;background:#25113c;border:1px solid #64378a;border-radius:18px;overflow:hidden;margin:10px 0;min-height:440px;display:flex;flex-direction:column;justify-content:space-between}
+.video-art{height:320px;background:radial-gradient(circle at 50% 30%,#a84dff,#3c126b 48%,#160022);display:grid;place-items:center;font-size:72px}.video-info{padding:12px;background:linear-gradient(transparent,#170027)}
+.video-actions{position:absolute;right:12px;bottom:100px;display:grid;gap:16px;text-align:center;font-weight:700}.video-actions button{background:#19002cbb;color:white;font-size:20px;border-radius:50%;width:44px;height:44px}
+.card{background:linear-gradient(145deg,#321452,#1c0634);border:1px solid #71469a;border-radius:17px;padding:15px;margin:10px 0}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.metric{background:#18002c;border:1px solid #6d3c91;border-radius:13px;padding:12px}.metric strong{display:block;font-size:21px;color:#ffd66b}.muted{color:var(--muted);font-size:13px}
+nav{position:fixed;z-index:8;bottom:0;left:0;right:0;background:#17002bf5;border-top:1px solid #63318b;display:flex;justify-content:space-around;padding:8px 3px calc(8px + env(safe-area-inset-bottom))}
+nav button{background:none;color:#d8c5e8;display:grid;gap:2px;justify-items:center;font-size:11px}nav button span{font-size:20px}nav button.active{color:#ff68ed}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #754b98;background:#160027;color:white;margin:6px 0 12px}
+.hidden{display:none!important}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.notice{background:#40200b;border:1px solid #a56b2a;padding:10px;border-radius:12px;color:#ffe3b2;font-size:13px}
+@media(min-width:700px){main{padding-top:12px}.video{min-height:520px}.video-art{height:390px}.install{max-width:736px;margin:14px auto}}
+</style>
+</head>
+<body>
+<header><div class="brand"><b>▶</b> VTube</div><div class="row"><span class="coin">🪙 <span id="coinCount">0</span></span><button class="btn secondary" onclick="show('profile')">Profile</button></div></header>
+<div id="installBanner" class="install"><div><b>📲 Install VTube</b><small>मोबाइल में ऐप की तरह इस्तेमाल करें</small></div><button id="installBtn" class="btn">Install</button></div>
+<main>
+<section id="home" class="page">
+<div class="tabs"><button class="tab active">For You</button><button class="tab">Following</button><button class="tab">Trending</button><button class="tab">Live</button></div>
+<div class="section"><div class="video"><div class="video-art">▶</div><div class="video-info"><b>@VTubeCreator</b><p>मनोरंजन, कॉमेडी और ज्ञान से जुड़े छोटे वीडियो देखें।</p><span class="muted">#VTube #ShortVideo</span></div><div class="video-actions"><button onclick="like(this)">♡</button><small>Like</small><button onclick="alert('Comment सुविधा डेमो में उपलब्ध नहीं है')">☰</button><small>Comment</small><button onclick="alert('Share link बाद में backend से जुड़ेगा')">↗</button><small>Share</small><button onclick="alert('Gift wallet backend से जुड़ेगा')">🎁</button><small>Gift</small></div></div>
+<div class="card"><b>VTube पर आपका स्वागत है!</b><p class="muted">10–30 सेकंड के मनोरंजन वीडियो • Public और Creator अकाउंट</p></div></div>
+</section>
+<section id="explore" class="page hidden"><div class="section"><h2>Explore</h2><div class="grid"><div class="metric">😂<b> Comedy</b></div><div class="metric">🎬<b> Shorts</b></div><div class="metric">🧠<b> GK</b></div><div class="metric">🎨<b> Animation</b></div></div></div></section>
+<section id="create" class="page hidden"><div class="section"><h2>वीडियो अपलोड</h2><div class="card"><p>अभी यह Frontend Demo है। वीडियो अपलोड और स्टोरेज backend जुड़ने के बाद काम करेंगे।</p><label>वीडियो का शीर्षक</label><input placeholder="अपनी वीडियो का नाम लिखें"><label>वीडियो प्रकार</label><select id="vtype"><option>Original</option><option>AI Generated</option></select><button class="btn" onclick="alert('Upload सुविधा backend जोड़ने के बाद चालू होगी।')">वीडियो चुनें</button></div></div></section>
+<section id="creator" class="page hidden"><div class="section"><h2>Creator Dashboard</h2><div class="grid"><div class="metric"><strong>0</strong>Followers</div><div class="metric"><strong>0</strong>Monthly Views</div><div class="metric"><strong>0</strong>Lifetime Views</div><div class="metric"><strong>0 h</strong>Watch Time</div></div><div class="card"><h3>Creator Eligibility</h3><p>1,000 Followers</p><p>पिछले 30 दिनों में 5,00,000 वैध Views</p><p>पिछले 30 दिनों में 1,000 घंटे Watch Time</p><div class="notice">Fake Views और Bots का Watch Time नहीं गिना जाएगा।</div><button class="btn" onclick="alert('Eligibility और ID verification backend से जाँची जाएगी।')">Creator Apply / Status</button></div></div></section>
+<section id="profile" class="page hidden"><div class="section"><h2>Profile</h2><div class="card"><b>Public Account</b><p class="muted">डेमो प्रोफाइल • लॉगिन और अकाउंट backend बाद में जोड़ा जाएगा।</p><button class="btn" onclick="alert('Sign in सुविधा backend के साथ जोड़ी जाएगी।')">Login / Sign Up</button></div><div class="card"><h3>Coins & Gifts</h3><p>Coins खरीदना और Gifts भेजना payment तथा wallet backend जुड़ने के बाद उपलब्ध होगा।</p></div></div></section>
+<section id="admin" class="page hidden"><div class="section"><h2>Admin Panel Preview</h2><div class="card"><h3>Google Ads Settings</h3><label>Publisher ID</label><input placeholder="ca-pub-xxxxxxxxxxxxxxxx"><label>Ad Unit ID</label><input placeholder="Ad unit ID"><button class="btn" onclick="alert('Demo only: Ad settings save करने के लिए secure admin backend जरूरी है।')">Submit Ad Settings</button></div><div class="card"><h3>Admin Controls</h3><p>Creator approvals • Reports • Copyright moderation • Ads ON/OFF • Monetization ON/OFF</p><div class="notice">यह केवल UI preview है। असली Admin login और सुरक्षित permissions अभी जुड़े नहीं हैं।</div></div></div></section>
+</main>
+<nav><button class="active" data-page="home"><span>⌂</span>Home</button><button data-page="explore"><span>⌕</span>Explore</button><button data-page="create"><span>＋</span>Create</button><button data-page="creator"><span>♛</span>Creator</button><button data-page="profile"><span>☻</span>Profile</button></nav>
+<script>
+let deferredPrompt=null;
+const pages=[...document.querySelectorAll('.page')];
+function show(id){pages.forEach(p=>p.classList.toggle('hidden',p.id!==id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));window.scrollTo(0,0)}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.page)));
+function like(b){b.textContent=b.textContent==='♡'?'♥':'♡';}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;document.getElementById('installBanner').classList.remove('hidden')});
+document.getElementById('installBtn').addEventListener('click',async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null}else{alert('Chrome में ⋮ मेन्यू खोलें और “Add to Home screen” या “Install app” चुनें।') }});
+if('serviceWorker' in navigator && location.protocol!=='file:'){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+</script>
+</body></html>

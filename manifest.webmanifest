@@ -1,0 +1,10 @@
+{
+  "name": "VTube",
+  "short_name": "VTube",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#100020",
+  "theme_color": "#210047",
+  "description": "VTube — Watch, Create, Share",
+  "icons": []
+}
