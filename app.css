@@ -356,16 +356,20 @@ main {
   backdrop-filter: blur(6px);
 }
 
-/* Right-side action rail — even spacing, zero gap glitch between Share and Gift */
+/* Right-side action rail — FIXED in place during vertical scroll, even spacing */
 .actions {
-  position: absolute;
+  position: fixed;
   right: 10px;
-  bottom: 24px;
+  bottom: 92px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  z-index: 4;
+  z-index: 6;
+}
+.actions[hidden],
+.page:not(.active) .actions {
+  display: none;
 }
 
 .action {
@@ -980,6 +984,9 @@ textarea {
     max-width: 520px;
     left: 50%;
     transform: translateX(-50%);
+  }
+  .actions {
+    right: max(10px, calc(50% - 250px));
   }
   .feed-card {
     border-left: 1px solid rgba(117, 70, 154, 0.35);

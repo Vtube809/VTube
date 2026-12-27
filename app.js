@@ -219,9 +219,93 @@ function closeSheet() {
 // ---------------------------------------------------------------------------
 // Feed rendering & actions
 // ---------------------------------------------------------------------------
+let activeFeedObserver = null;
+
+function syncFixedActionRail(item) {
+  const rail = document.getElementById('fixedActions');
+  if (!rail) return;
+  if (!item) {
+    state.activeFeedItem = null;
+    rail.hidden = true;
+    return;
+  }
+  state.activeFeedItem = item;
+  rail.hidden = false;
+
+  const initial = (item.creator?.displayName || item.creator?.username || 'V').charAt(0).toUpperCase();
+  const avatarEl = document.getElementById('railAvatar');
+  const followBtn = document.getElementById('railFollowBtn');
+  const likeBtn = document.getElementById('railLikeBtn');
+  const likeCount = document.getElementById('railLikeCount');
+  const commentBtn = document.getElementById('railCommentBtn');
+  const commentCount = document.getElementById('railCommentCount');
+  const saveBtn = document.getElementById('railSaveBtn');
+  const shareBtn = document.getElementById('railShareBtn');
+  const giftBtn = document.getElementById('railGiftBtn');
+
+  if (avatarEl) avatarEl.textContent = initial;
+  if (followBtn) {
+    followBtn.classList.toggle('following', Boolean(item.followingCreator));
+    followBtn.textContent = item.followingCreator ? '✓' : '+';
+  }
+  if (likeBtn) {
+    likeBtn.classList.toggle('liked', Boolean(item.likedByMe));
+    likeBtn.innerHTML = item.likedByMe ? ICON.heartFill : ICON.heart;
+  }
+  if (likeCount) likeCount.textContent = formatCount(item.likeCount);
+  if (commentBtn) commentBtn.innerHTML = ICON.comment;
+  if (commentCount) commentCount.textContent = formatCount(item.commentCount);
+  if (saveBtn) {
+    saveBtn.classList.toggle('saved', Boolean(item.savedByMe));
+    saveBtn.innerHTML = item.savedByMe ? ICON.bookmarkFill : ICON.bookmark;
+  }
+  if (shareBtn) shareBtn.innerHTML = ICON.share;
+  if (giftBtn) giftBtn.innerHTML = ICON.gift;
+}
+
+function getActiveCardElement() {
+  if (!state.activeFeedItem) return null;
+  const escapedId = window.CSS && CSS.escape
+    ? CSS.escape(state.activeFeedItem.id)
+    : state.activeFeedItem.id;
+  return document.querySelector(`.feed-card[data-id="${escapedId}"]`);
+}
+
+function wireFixedActionRail() {
+  const rail = document.getElementById('fixedActions');
+  if (!rail || rail.dataset.wired === 'true') return;
+  rail.dataset.wired = 'true';
+
+  document.getElementById('railFollowBtn')?.addEventListener('click', () => {
+    if (state.activeFeedItem) handleFollow(state.activeFeedItem, getActiveCardElement());
+  });
+  document.getElementById('railLikeBtn')?.addEventListener('click', () => {
+    if (state.activeFeedItem) handleLike(state.activeFeedItem, getActiveCardElement());
+  });
+  document.getElementById('railCommentBtn')?.addEventListener('click', () => {
+    if (state.activeFeedItem) openCommentsSheet(state.activeFeedItem);
+  });
+  document.getElementById('railSaveBtn')?.addEventListener('click', () => {
+    if (state.activeFeedItem) handleSave(state.activeFeedItem, getActiveCardElement());
+  });
+  document.getElementById('railShareBtn')?.addEventListener('click', () => {
+    if (state.activeFeedItem) shareVideo(state.activeFeedItem);
+  });
+  document.getElementById('railGiftBtn')?.addEventListener('click', () => {
+    if (state.activeFeedItem) openGiftSheet(state.activeFeedItem);
+  });
+}
+
 function renderFeedCards(items, { statusNote = null } = {}) {
   const container = document.getElementById('feedScroller');
+  wireFixedActionRail();
+  if (activeFeedObserver) {
+    activeFeedObserver.disconnect();
+    activeFeedObserver = null;
+  }
+
   if (state.tab === 'live') {
+    syncFixedActionRail(null);
     container.innerHTML = `
       <div class="live-empty">
         <span class="badge">COMING SOON</span>
@@ -232,6 +316,7 @@ function renderFeedCards(items, { statusNote = null } = {}) {
   }
 
   if (!items.length) {
+    syncFixedActionRail(null);
     container.innerHTML = `
       <div class="live-empty">
         <span class="badge">NO VIDEOS YET</span>
@@ -245,7 +330,6 @@ function renderFeedCards(items, { statusNote = null } = {}) {
   }
 
   container.innerHTML = items.map((v) => {
-    const initial = escapeHtml((v.creator?.displayName || v.creator?.username || 'V').charAt(0).toUpperCase());
     const handle = escapeHtml(v.creator?.username || 'creator');
     const verified = v.creator?.isVerifiedCreator ? '<span class="verified" title="Verified Creator">●</span>' : '';
     const chipHtml = statusNote ? `<div class="status-chip">${escapeHtml(statusNote)}</div>` : '';
@@ -269,33 +353,6 @@ function renderFeedCards(items, { statusNote = null } = {}) {
         <div class="stage"></div>
         <button class="play-btn hidden" type="button" aria-label="Play / Pause" data-action="play">${ICON.play}</button>
 
-        <div class="actions">
-          <div class="avatar-wrap">
-            <div class="creator-avatar">${initial}</div>
-            <button class="plus ${v.followingCreator ? 'following' : ''}" type="button" aria-label="Follow creator" data-action="follow">${v.followingCreator ? '✓' : '+'}</button>
-          </div>
-          <div class="action">
-            <button class="action-btn ${v.likedByMe ? 'liked' : ''}" type="button" aria-label="Like" data-action="like">${v.likedByMe ? ICON.heartFill : ICON.heart}</button>
-            <small data-role="like-count">${formatCount(v.likeCount)}</small>
-          </div>
-          <div class="action">
-            <button class="action-btn" type="button" aria-label="Comments" data-action="comment">${ICON.comment}</button>
-            <small>${formatCount(v.commentCount)}</small>
-          </div>
-          <div class="action">
-            <button class="action-btn ${v.savedByMe ? 'saved' : ''}" type="button" aria-label="Save" data-action="save">${v.savedByMe ? ICON.bookmarkFill : ICON.bookmark}</button>
-            <small>Save</small>
-          </div>
-          <div class="action">
-            <button class="action-btn" type="button" aria-label="Share" data-action="share">${ICON.share}</button>
-            <small>Share</small>
-          </div>
-          <div class="action">
-            <button class="action-btn" type="button" aria-label="Gift" data-action="gift">${ICON.gift}</button>
-            <small>Gift</small>
-          </div>
-        </div>
-
         <div class="video-meta">
           <div class="creator-line">
             <span class="handle">@${handle}</span>
@@ -313,6 +370,8 @@ function renderFeedCards(items, { statusNote = null } = {}) {
         </div>
       </article>`;
   }).join('');
+
+  syncFixedActionRail(items[0]);
 
   container.querySelectorAll('.feed-card').forEach((card) => {
     const id = card.dataset.id;
@@ -353,20 +412,28 @@ function renderFeedCards(items, { statusNote = null } = {}) {
       playBtn?.addEventListener('click', toggleDemo);
     }
 
-    card.querySelectorAll('[data-action="like"]').forEach((btn) =>
-      btn.addEventListener('click', () => handleLike(item, card)),
-    );
-    card.querySelectorAll('[data-action="save"]').forEach((btn) =>
-      btn.addEventListener('click', () => handleSave(item, card)),
-    );
     card.querySelectorAll('[data-action="follow"]').forEach((btn) =>
       btn.addEventListener('click', () => handleFollow(item, card)),
     );
-    card.querySelector('[data-action="comment"]')?.addEventListener('click', () => openCommentsSheet(item));
-    card.querySelector('[data-action="share"]')?.addEventListener('click', () => shareVideo(item));
-    card.querySelector('[data-action="gift"]')?.addEventListener('click', () => openGiftSheet(item));
     card.querySelector('[data-action="download"]')?.addEventListener('click', () => handleDownload(item));
   });
+
+  if ('IntersectionObserver' in window) {
+    activeFeedObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+            const match = items.find((x) => x.id === entry.target.dataset.id);
+            if (match && state.activeFeedItem?.id !== match.id) {
+              syncFixedActionRail(match);
+            }
+          }
+        }
+      },
+      { root: container, threshold: [0.55] },
+    );
+    container.querySelectorAll('.feed-card').forEach((card) => activeFeedObserver.observe(card));
+  }
 }
 
 async function loadFeed() {
@@ -448,14 +515,11 @@ function requireSignedIn(actionLabel) {
   return true;
 }
 
-async function handleLike(item, card) {
+async function handleLike(item) {
   if (item.isPreview) {
-    const btn = card.querySelector('[data-action="like"]');
     item.likedByMe = !item.likedByMe;
     item.likeCount = Math.max(0, item.likeCount + (item.likedByMe ? 1 : -1));
-    btn.classList.toggle('liked', item.likedByMe);
-    btn.innerHTML = item.likedByMe ? ICON.heartFill : ICON.heart;
-    card.querySelector('[data-role="like-count"]').textContent = formatCount(item.likeCount);
+    syncFixedActionRail(item);
     return;
   }
   if (!requireSignedIn('Like')) return;
@@ -473,21 +537,16 @@ async function handleLike(item, card) {
     }
     item.likedByMe = nextLiked;
     item.likeCount = nextCount;
-    const btn = card.querySelector('[data-action="like"]');
-    btn.classList.toggle('liked', item.likedByMe);
-    btn.innerHTML = item.likedByMe ? ICON.heartFill : ICON.heart;
-    card.querySelector('[data-role="like-count"]').textContent = formatCount(item.likeCount);
+    syncFixedActionRail(item);
   } catch (err) {
     showToast(err.message);
   }
 }
 
-async function handleSave(item, card) {
+async function handleSave(item) {
   if (item.isPreview) {
     item.savedByMe = !item.savedByMe;
-    const btn = card.querySelector('[data-action="save"]');
-    btn.classList.toggle('saved', item.savedByMe);
-    btn.innerHTML = item.savedByMe ? ICON.bookmarkFill : ICON.bookmark;
+    syncFixedActionRail(item);
     showToast(item.savedByMe ? 'Saved (demo)' : 'Unsaved (demo)');
     return;
   }
@@ -497,9 +556,7 @@ async function handleSave(item, card) {
       ? await supa.toggleSave(item.id, currentUserId(), item.savedByMe)
       : await apiFetch(`/api/videos/${item.id}/save`, { method: item.savedByMe ? 'DELETE' : 'POST' });
     item.savedByMe = res.saved;
-    const btn = card.querySelector('[data-action="save"]');
-    btn.classList.toggle('saved', item.savedByMe);
-    btn.innerHTML = item.savedByMe ? ICON.bookmarkFill : ICON.bookmark;
+    syncFixedActionRail(item);
     showToast(res.saved ? 'Video save ho gaya' : 'Saved se hata diya');
   } catch (err) {
     showToast(err.message);
@@ -509,16 +566,12 @@ async function handleSave(item, card) {
 async function handleFollow(item, card) {
   if (item.isPreview) {
     item.followingCreator = !item.followingCreator;
-    const plus = card.querySelector('.plus');
-    const pill = card.querySelector('.follow-pill');
-    if (plus) {
-      plus.classList.toggle('following', item.followingCreator);
-      plus.textContent = item.followingCreator ? '✓' : '+';
-    }
+    const pill = card?.querySelector('.follow-pill');
     if (pill) {
       pill.classList.toggle('following', item.followingCreator);
       pill.textContent = item.followingCreator ? 'Following' : 'Follow';
     }
+    syncFixedActionRail(item);
     showToast(item.followingCreator ? `@${item.creator.username} followed (demo)` : 'Unfollowed (demo)');
     return;
   }
@@ -528,16 +581,12 @@ async function handleFollow(item, card) {
       ? await supa.toggleFollow(item.creatorId, currentUserId(), item.followingCreator)
       : await apiFetch(`/api/users/${item.creatorId}/follow`, { method: item.followingCreator ? 'DELETE' : 'POST' });
     item.followingCreator = res.following;
-    const plus = card.querySelector('.plus');
-    const pill = card.querySelector('.follow-pill');
-    if (plus) {
-      plus.classList.toggle('following', res.following);
-      plus.textContent = res.following ? '✓' : '+';
-    }
+    const pill = card?.querySelector('.follow-pill');
     if (pill) {
       pill.classList.toggle('following', res.following);
       pill.textContent = res.following ? 'Following' : 'Follow';
     }
+    syncFixedActionRail(item);
   } catch (err) {
     showToast(err.message);
   }

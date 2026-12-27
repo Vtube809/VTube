@@ -41,6 +41,32 @@
 <main>
   <section id="home" class="page active">
     <div class="feed-scroller" id="feedScroller" aria-live="polite"></div>
+    <div class="actions fixed-actions" id="fixedActions" hidden aria-label="Video actions">
+      <div class="avatar-wrap">
+        <div class="creator-avatar" id="railAvatar">V</div>
+        <button class="plus" id="railFollowBtn" type="button" aria-label="Follow creator">+</button>
+      </div>
+      <div class="action">
+        <button class="action-btn" id="railLikeBtn" type="button" aria-label="Like"></button>
+        <small id="railLikeCount">0</small>
+      </div>
+      <div class="action">
+        <button class="action-btn" id="railCommentBtn" type="button" aria-label="Comments"></button>
+        <small id="railCommentCount">0</small>
+      </div>
+      <div class="action">
+        <button class="action-btn" id="railSaveBtn" type="button" aria-label="Save"></button>
+        <small>Save</small>
+      </div>
+      <div class="action">
+        <button class="action-btn" id="railShareBtn" type="button" aria-label="Share"></button>
+        <small>Share</small>
+      </div>
+      <div class="action">
+        <button class="action-btn" id="railGiftBtn" type="button" aria-label="Gift"></button>
+        <small>Gift</small>
+      </div>
+    </div>
   </section>
 
   <section id="explore" class="page page-pad">
