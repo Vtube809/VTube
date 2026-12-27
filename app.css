@@ -362,15 +362,15 @@ main {
   backdrop-filter: blur(6px);
 }
 
-/* Right-side action rail — FIXED in place directly on body, never scrolls */
+/* Right-side action rail — FIXED in place directly on body, positioned below browser overlays */
 .actions {
   position: fixed;
   right: 10px;
-  bottom: calc(88px + env(safe-area-inset-bottom));
+  bottom: calc(80px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   z-index: 10;
 }
 .actions[hidden],
@@ -378,11 +378,15 @@ body:not(.home-active) .fixed-actions {
   display: none;
 }
 
+video::-internal-media-controls-download-button {
+  display: none;
+}
+
 .action {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   color: var(--white);
   font-weight: 700;
   font-size: 11px;
@@ -390,8 +394,8 @@ body:not(.home-active) .fixed-actions {
 }
 
 .action-btn {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: rgba(20, 0, 38, 0.34);
   color: var(--white);
@@ -407,8 +411,8 @@ body:not(.home-active) .fixed-actions {
 }
 
 .action-btn svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
 }
 

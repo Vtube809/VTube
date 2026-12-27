@@ -381,7 +381,7 @@ function renderFeedCards(items, { statusNote = null } = {}) {
     const verified = v.creator?.isVerifiedCreator ? '<span class="verified" title="Verified Creator">●</span>' : '';
     const chipHtml = statusNote ? `<div class="status-chip">${escapeHtml(statusNote)}</div>` : '';
     const mediaHtml = v.playbackUrl
-      ? `<video src="${escapeHtml(v.playbackUrl)}" playsinline loop muted preload="metadata" data-video-id="${escapeHtml(v.id)}"></video>`
+      ? `<video src="${escapeHtml(v.playbackUrl)}" playsinline loop muted preload="metadata" controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback data-video-id="${escapeHtml(v.id)}"></video>`
       : `<div class="creator-visual ${escapeHtml(v.theme || 'theme-purple')}">
            <div class="reel-orb a"></div>
            <div class="reel-orb b"></div>
