@@ -1,16 +1,13 @@
-# VTube starter website (PWA UI demo)
+# VTube — First VT Logo Update
 
-## Included
-- Responsive, app-like mobile website layout
-- Install prompt support where the browser supports PWA installation
-- Home, Explore, Create, Creator Dashboard, Profile and Admin preview screens
-- Purple VTube theme
+This package updates VTube branding to the first of the two newly generated VT monogram designs.
 
-## Important
-This is a **frontend prototype**, not a production social network. Login, database, video uploads/storage, moderation, view counting, coins/payments, creator verification, real admin permissions, Google Ads integration and notifications need a secure backend and provider setup.
+Included:
+- `index.html` — VTube website header uses `vtube-master-logo.png`
+- `manifest.webmanifest` — PWA manifest with app icons
+- `sw.js` — updated cache version
+- `vtube-master-logo.png` — selected first VT master logo
+- `vtube-icon-192.png` — 192×192 app icon
+- `vtube-icon-512.png` — 512×512 app icon
 
-## Run locally
-Open `index.html` for a visual preview. PWA installation/service worker requires HTTPS (or localhost).
-
-## Deploy later
-Upload these files to a static host that supports HTTPS (for example Cloudflare Pages). Add a backend before public launch. Never put private API keys or admin credentials in frontend code.
+Upload all seven files to the GitHub repository root and commit the changes. The browser controls installation prompts. This is still a frontend prototype; backend features are not included.
