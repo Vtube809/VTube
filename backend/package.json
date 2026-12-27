@@ -1,0 +1,20 @@
+{
+  "name": "vtube-google-cloud-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VTube API starter for Cloud Run, Firebase Authentication, Firestore and Cloud Storage",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "check": "node --check src/server.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@google-cloud/storage": "^7.16.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "firebase-admin": "^13.0.2",
+    "helmet": "^8.0.0"
+  }
+}
