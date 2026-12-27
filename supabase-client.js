@@ -225,21 +225,37 @@ export async function uploadVideoToSupabase({ file, durationSeconds, caption, ca
 }
 
 export async function fetchMe(userId) {
-  const [profRes, walletRes, followersRes, metricsRes, activeViewsRes, deletionsRes] = await Promise.all([
+  const [profRes, walletRes, followersRes, activeVideosRes, deletionsRes, retentionSettingRes] = await Promise.all([
     supabase.from('profiles').select('id, username, display_name, bio, role, is_creator, creator_status').eq('id', userId).single(),
     supabase.from('coin_wallets').select('balance').eq('user_id', userId).maybeSingle(),
     supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', userId),
-    supabase.from('creator_metrics_daily').select('valid_views, watch_seconds').eq('creator_id', userId),
-    supabase.from('videos').select('total_views').eq('creator_id', userId).neq('status', 'removed'),
-    supabase.from('video_deletion_history').select('id, deletion_type, reason, views_at_deletion, views_count_for_metrics, created_at').eq('creator_id', userId).order('created_at', { ascending: false }).limit(20),
+    supabase.from('videos').select('id, total_views, valid_views, published_at, expires_at, status').eq('creator_id', userId).eq('status', 'published'),
+    supabase.from('video_deletion_history').select('id, video_id, deletion_type, reason, caption_snapshot, views_at_deletion, views_count_for_metrics, created_at').eq('creator_id', userId).order('created_at', { ascending: false }).limit(50),
+    supabase.from('app_settings').select('value').eq('key', 'auto_delete_retention').maybeSingle(),
   ]);
   if (profRes.error) throw profRes.error;
   const p = profRes.data;
   const followers = followersRes.count || 0;
-  const validViews30d = (metricsRes.data || []).reduce((s, r) => s + Number(r.valid_views || 0), 0);
-  const watchHours30d = Number(((metricsRes.data || []).reduce((s, r) => s + Number(r.watch_seconds || 0), 0) / 3600).toFixed(2));
-  const activeViews = (activeViewsRes.data || []).reduce((s, r) => s + Number(r.total_views || 0), 0);
-  const retainedViews = (deletionsRes.data || []).filter((d) => d.views_count_for_metrics).reduce((s, d) => s + Number(d.views_at_deletion || 0), 0);
+  const activeVideos = activeVideosRes.data || [];
+  const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+
+  // Deleted/expired videos are strictly excluded from both Monthly and Lifetime views.
+  const lifetimeViews = activeVideos.reduce((s, r) => s + Number(r.total_views || 0), 0);
+  const monthlyViews = activeVideos
+    .filter((v) => v.published_at && new Date(v.published_at).getTime() >= thirtyDaysAgo)
+    .reduce((s, r) => s + Number(r.valid_views || 0), 0);
+  const watchHours30d = 0;
+
+  let adminDeletionRecords = [];
+  if (p.role === 'admin') {
+    const adminRecRes = await supabase
+      .from('video_deletion_history')
+      .select('id, video_id, creator_id, deletion_type, reason, caption_snapshot, views_at_deletion, created_at')
+      .eq('deletion_type', 'admin')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    adminDeletionRecords = adminRecRes.data || [];
+  }
 
   return {
     profile: {
@@ -254,15 +270,35 @@ export async function fetchMe(userId) {
     wallet: { coins: Number(walletRes.data?.balance || 0), cashConversionEnabled: false },
     dashboard: {
       followers,
-      monthlyViews: validViews30d,
-      lifetimeViews: activeViews + retainedViews,
+      monthlyViews,
+      lifetimeViews,
       watchHours30d,
       eligibility: {
-        eligible: followers >= 1000 && validViews30d >= 500000 && watchHours30d >= 1000,
+        eligible: followers >= 1000 && monthlyViews >= 500000 && watchHours30d >= 1000,
       },
     },
     deletionHistory: deletionsRes.data || [],
+    autoDeleteEnabled: retentionSettingRes.data?.value?.enabled !== false,
+    adminDeletionRecords,
   };
+}
+
+export async function setAutoDeleteEnabled(enabled) {
+  const { data, error } = await supabase.rpc('admin_set_auto_delete', { p_enabled: Boolean(enabled) });
+  if (error) throw error;
+  return data;
+}
+
+export async function runRetentionNow() {
+  const { data, error } = await supabase.rpc('run_video_retention');
+  if (error) throw error;
+  return data;
+}
+
+export async function adminDeleteVideo(videoId, reason = 'Removed by admin') {
+  const { data, error } = await supabase.rpc('admin_delete_video', { p_video_id: videoId, p_reason: reason });
+  if (error) throw error;
+  return data;
 }
 
 export async function updateMyProfile(userId, { displayName, username, bio }) {

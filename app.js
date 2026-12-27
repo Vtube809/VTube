@@ -1252,8 +1252,9 @@ function renderProfile() {
     return;
   }
 
-  const { profile, wallet, dashboard, deletionHistory } = state.me;
+  const { profile, wallet, dashboard, deletionHistory, autoDeleteEnabled, adminDeletionRecords = [] } = state.me;
   const elig = dashboard.eligibility;
+  const isAdmin = profile.role === 'admin';
   el.innerHTML = `
     <div class="panel">
       <b>${escapeHtml(profile.displayName)}</b> <span class="muted">@${escapeHtml(profile.username)}</span>
@@ -1275,6 +1276,7 @@ function renderProfile() {
         <div class="metric"><b>${formatCount(dashboard.lifetimeViews)}</b>Lifetime Views</div>
         <div class="metric"><b>${dashboard.watchHours30d} h</b>Watch Time</div>
       </div>
+      <p class="muted" style="margin-top:8px">डिलीट या Expired हुए वीडियो के Views Monthly और Lifetime Views में नहीं जुड़ते।</p>
       <div style="margin-top:12px" class="muted">
         Followers (${dashboard.followers} / 1,000)
         <div class="progress-track"><div class="progress-fill" style="width:${pct(dashboard.followers, 1000)}%"></div></div>
@@ -1286,11 +1288,48 @@ function renderProfile() {
       ${elig.eligible ? '<button class="primary" type="button" id="applyCreatorBtn">Apply for Creator Verification</button>' : '<p class="muted">Monetization automatically enable nahi hota — eligibility ke baad ID verification + admin approval zaroori hai.</p>'}
     </div>
     <div class="panel">
-      <h3>Deletion History</h3>
+      <h3>Video Retention Rules (Views ke hisaab se)</h3>
+      <p class="muted">0–99 Views: 7 दिन • 100–999: 12 दिन • 1,000–99,999: 18 दिन • 1 लाख–10 लाख+: 30 दिन</p>
+    </div>
+    ${isAdmin ? `
+    <div class="panel">
+      <h3>Admin Auto-Delete Control</h3>
+      <p class="muted">Status: <b style="color:${autoDeleteEnabled ? '#53f3a0' : '#ff6b81'}">${autoDeleteEnabled ? 'ON' : 'OFF'}</b></p>
+      <div class="btn-row">
+        <button class="primary" type="button" id="toggleAutoDeleteBtn">${autoDeleteEnabled ? 'Turn Auto-Delete OFF' : 'Turn Auto-Delete ON'}</button>
+        <button class="secondary" type="button" id="runRetentionBtn">Run Check Now</button>
+      </div>
+      <h4 style="margin:14px 0 6px;font-size:14px">Admin Deleted Records (${adminDeletionRecords.length})</h4>
+      ${adminDeletionRecords.length
+        ? adminDeletionRecords.map((d) => `<div class="comment-item"><b>${escapeHtml(d.caption_snapshot || 'Deleted video')}</b><p>${escapeHtml(d.reason || 'Removed by admin')} • ${Number(d.views_at_deletion || 0)} views • ${new Date(d.created_at).toLocaleDateString('en-IN')}</p></div>`).join('')
+        : '<p class="muted">Abhi koi admin-deleted record nahi hai.</p>'}
+    </div>` : ''}
+    <div class="panel">
+      <h3>Deleted Video History</h3>
       ${deletionHistory.length
-        ? deletionHistory.map((d) => `<div class="comment-item"><b>${escapeHtml(d.deletion_type)}</b><p>${escapeHtml(d.reason || 'removed')} • ${d.views_at_deletion} views (${d.views_count_for_metrics ? 'counted' : 'excluded'})</p></div>`).join('')
+        ? deletionHistory.map((d) => `<div class="comment-item"><b>${escapeHtml(d.caption_snapshot || d.deletion_type)}</b><p>${escapeHtml(d.deletion_type)} • ${escapeHtml(d.reason || 'removed')} • ${Number(d.views_at_deletion || 0)} views (Monthly/Lifetime se excluded) • ${new Date(d.created_at).toLocaleDateString('en-IN')}</p></div>`).join('')
         : '<p class="muted">Koi deleted video nahi hai.</p>'}
     </div>`;
+
+  document.getElementById('toggleAutoDeleteBtn')?.addEventListener('click', async () => {
+    try {
+      await supa.setAutoDeleteEnabled(!autoDeleteEnabled);
+      showToast(`Auto-Delete ab ${!autoDeleteEnabled ? 'ON' : 'OFF'} hai`);
+      refreshMe();
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+  document.getElementById('runRetentionBtn')?.addEventListener('click', async () => {
+    try {
+      const res = await supa.runRetentionNow();
+      showToast(`Check complete: ${res.expired_count || 0} videos expired`);
+      refreshMe();
+      loadFeed();
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
 
   document.getElementById('signOutBtn')?.addEventListener('click', () => {
     if (state.mode === 'supabase') {

@@ -764,9 +764,6 @@ app.get(
     const followers = followersRes.rows[0].cnt;
     const validViews30d = Number(metrics30dRes.rows[0].valid_views || 0);
     const watchHours30d = Number(metrics30dRes.rows[0].watch_seconds || 0) / 3600;
-    const retainedDeletedViews = deletionsRes.rows
-      .filter((r) => r.views_count_for_metrics)
-      .reduce((sum, r) => sum + Number(r.views_at_deletion || 0), 0);
 
     res.json({
       profile: {
@@ -785,7 +782,7 @@ app.get(
       dashboard: {
         followers,
         monthlyViews: validViews30d,
-        lifetimeViews: Number(lifetimeRes.rows[0].active_views || 0) + retainedDeletedViews,
+        lifetimeViews: Number(lifetimeRes.rows[0].active_views || 0),
         watchHours30d: Number(watchHours30d.toFixed(2)),
         eligibility: checkCreatorEligibility({ followers, validViews30d, watchHours30d }),
       },
@@ -1235,7 +1232,7 @@ app.post(
           await client.query(
             `INSERT INTO public.video_deletion_history (
                video_id, creator_id, deleted_by, deletion_type, reason, views_at_deletion, views_count_for_metrics
-             ) VALUES ($1,$2,NULL,'automatic','retention_expired',$3,true)`,
+             ) VALUES ($1,$2,NULL,'automatic','retention_expired',$3,false)`,
             [video.id, video.creator_id, video.total_views],
           );
         });
