@@ -775,7 +775,57 @@ async function refreshMe() {
 // ---------------------------------------------------------------------------
 // Create Video Upload Flow (10–30s validation + GCS V4 signed PUT)
 // ---------------------------------------------------------------------------
-function readVideoDuration(file) {
+function parseMp4MvhdDuration(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  for (let i = 4; i + 32 < bytes.length; i += 1) {
+    if (
+      bytes[i] === 0x6d && // m
+      bytes[i + 1] === 0x76 && // v
+      bytes[i + 2] === 0x68 && // h
+      bytes[i + 3] === 0x64 // d
+    ) {
+      const boxSize = view.getUint32(i - 4, false);
+      if (boxSize < 100 || boxSize > 512) continue;
+      const version = bytes[i + 4];
+      if (version === 0 && i + 24 <= bytes.length) {
+        const timescale = view.getUint32(i + 16, false);
+        const duration = view.getUint32(i + 20, false);
+        if (timescale > 0 && duration > 0) {
+          const seconds = duration / timescale;
+          if (seconds > 0 && seconds < 3600) return seconds;
+        }
+      } else if (version === 1 && i + 36 <= bytes.length) {
+        const timescale = view.getUint32(i + 24, false);
+        const hi = BigInt(view.getUint32(i + 28, false));
+        const lo = BigInt(view.getUint32(i + 32, false));
+        const duration = (hi << 32n) | lo;
+        if (timescale > 0 && duration > 0n) {
+          const seconds = Number(duration) / timescale;
+          if (seconds > 0 && seconds < 3600) return seconds;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+async function readMp4DurationFromBytes(file) {
+  const chunkSize = 2 * 1024 * 1024;
+  // Raw camera MP4s often place moov/mvhd at the start OR the very end of the file.
+  const headBuf = await file.slice(0, Math.min(file.size, chunkSize)).arrayBuffer();
+  const fromHead = parseMp4MvhdDuration(headBuf);
+  if (fromHead !== null) return fromHead;
+  if (file.size > chunkSize) {
+    const start = Math.max(0, file.size - chunkSize);
+    const tailBuf = await file.slice(start, file.size).arrayBuffer();
+    const fromTail = parseMp4MvhdDuration(tailBuf);
+    if (fromTail !== null) return fromTail;
+  }
+  return null;
+}
+
+function readVideoDurationViaElement(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const v = document.createElement('video');
@@ -790,7 +840,7 @@ function readVideoDuration(file) {
       fn(val);
     };
     const timer = setTimeout(() => {
-      finish(reject, new Error('Video metadata timeout — dusra standard MP4 (H.264) try karein.'));
+      finish(reject, new Error('Video metadata timeout.'));
     }, 8000);
     v.preload = 'metadata';
     v.muted = true;
@@ -799,17 +849,32 @@ function readVideoDuration(file) {
     v.onloadedmetadata = () => {
       const d = v.duration;
       if (!Number.isFinite(d) || d <= 0) {
-        finish(reject, new Error('Video duration read nahi ho payi — dusra MP4 try karein.'));
+        finish(reject, new Error('Invalid video duration.'));
         return;
       }
       finish(resolve, d);
     };
     v.onerror = () => {
-      finish(reject, new Error('Browser is video format/codec ko read nahi kar paya — dusra standard H.264 MP4 try karein.'));
+      finish(reject, new Error('Browser could not decode video metadata.'));
     };
     v.src = url;
     v.load();
   });
+}
+
+async function readVideoDuration(file) {
+  try {
+    return await readVideoDurationViaElement(file);
+  } catch (elementErr) {
+    // Fallback for Android HEVC/H.265 or camera MP4s whose codec the browser won't decode.
+    try {
+      const parsed = await readMp4DurationFromBytes(file);
+      if (parsed !== null) return parsed;
+    } catch {
+      // Fall through to helpful error message
+    }
+    throw new Error('Video duration read nahi ho payi — dusra standard MP4 (H.264) try karein.');
+  }
 }
 
 function wireCreateForm() {
