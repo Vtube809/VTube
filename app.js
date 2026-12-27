@@ -877,9 +877,35 @@ async function readVideoDuration(file) {
   }
 }
 
+function setBgUploadState({ visible, text = '', progress = null, isError = false }) {
+  const bar = document.getElementById('bgUploadBar');
+  const textEl = document.getElementById('bgUploadText');
+  const fillEl = document.getElementById('bgUploadFill');
+  const closeEl = document.getElementById('bgUploadClose');
+  if (!bar || !textEl || !fillEl || !closeEl) return;
+
+  bar.hidden = !visible;
+  bar.classList.toggle('error', isError);
+  textEl.textContent = text;
+  closeEl.hidden = !isError;
+
+  if (progress === null) {
+    fillEl.classList.add('indeterminate');
+    fillEl.style.width = '';
+  } else {
+    fillEl.classList.remove('indeterminate');
+    fillEl.style.width = `${Math.max(0, Math.min(100, progress))}%`;
+  }
+}
+
 function wireCreateForm() {
   const form = document.getElementById('uploadForm');
   if (!form) return;
+
+  document.getElementById('bgUploadClose')?.addEventListener('click', () => {
+    setBgUploadState({ visible: false });
+  });
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!requireSignedIn('Video upload')) return;
@@ -894,49 +920,66 @@ function wireCreateForm() {
       showToast('Pehle video file select karein.');
       return;
     }
+
+    // Capture form values right away so the Create screen can close immediately.
+    const caption = document.getElementById('videoCaption').value.trim();
+    const category = document.getElementById('videoCategory').value;
+    const isAiGenerated = document.getElementById('videoType').value === 'ai';
+    const allowDownload = document.getElementById('allowDownload').checked;
+    const userId = currentUserId();
     const statusEl = document.getElementById('uploadStatus');
+
+    statusEl.textContent = '';
+    form.reset();
+    showPage('home');
+    setBgUploadState({ visible: true, text: 'Video check ho raha hai...', progress: 12 });
+
     try {
-      statusEl.textContent = 'Duration check ho rahi hai...';
       const duration = await readVideoDuration(file);
       if (duration < 10 || duration > 30) {
-        statusEl.textContent = `Duration ${duration.toFixed(1)}s hai — sirf 10–30 seconds allowed hai.`;
+        const msg = `Duration ${duration.toFixed(1)}s hai — sirf 10–30 seconds allowed hai.`;
+        setBgUploadState({ visible: true, text: msg, progress: 0, isError: true });
+        showToast(msg);
         return;
       }
 
       if (state.mode === 'supabase') {
-        statusEl.textContent = 'Supabase Storage pe upload ho raha hai...';
+        setBgUploadState({ visible: true, text: 'Uploading video...', progress: null });
         const done = await supa.uploadVideoToSupabase({
           file,
           durationSeconds: Number(duration.toFixed(2)),
-          caption: document.getElementById('videoCaption').value.trim(),
-          category: document.getElementById('videoCategory').value,
-          isAiGenerated: document.getElementById('videoType').value === 'ai',
-          allowDownload: document.getElementById('allowDownload').checked,
-          userId: currentUserId(),
+          caption,
+          category,
+          isAiGenerated,
+          allowDownload,
+          userId,
         });
-        statusEl.textContent = done.status === 'published'
-          ? 'Video publish ho gaya!'
-          : 'Video upload ho gaya — moderation review ke liye queued hai.';
-        form.reset();
+        setBgUploadState({ visible: true, text: 'Upload complete!', progress: 100 });
+        showToast(
+          done.status === 'published'
+            ? 'Video publish ho gaya!'
+            : 'Video upload ho gaya — review ke liye queued hai.',
+        );
+        setTimeout(() => setBgUploadState({ visible: false }), 1200);
         loadFeed();
         return;
       }
 
-      statusEl.textContent = 'Upload URL ban raha hai...';
+      setBgUploadState({ visible: true, text: 'Preparing upload...', progress: 25 });
       const uploadMeta = await apiFetch('/api/videos/upload-url', {
         method: 'POST',
         body: {
           mimeType: file.type,
           fileSizeBytes: file.size,
           durationSeconds: Number(duration.toFixed(2)),
-          caption: document.getElementById('videoCaption').value.trim(),
-          category: document.getElementById('videoCategory').value,
-          isAiGenerated: document.getElementById('videoType').value === 'ai',
-          allowDownload: document.getElementById('allowDownload').checked,
+          caption,
+          category,
+          isAiGenerated,
+          allowDownload,
         },
       });
 
-      statusEl.textContent = 'Google Cloud Storage pe upload ho raha hai...';
+      setBgUploadState({ visible: true, text: 'Uploading video...', progress: null });
       const putRes = await fetch(uploadMeta.uploadUrl, {
         method: 'PUT',
         headers: uploadMeta.requiredHeaders,
@@ -944,15 +987,20 @@ function wireCreateForm() {
       });
       if (!putRes.ok) throw new Error(`Storage upload failed (${putRes.status})`);
 
-      statusEl.textContent = 'Finalizing...';
+      setBgUploadState({ visible: true, text: 'Finalizing...', progress: 90 });
       const done = await apiFetch(`/api/videos/${uploadMeta.videoId}/complete`, { method: 'POST' });
-      statusEl.textContent = done.status === 'published'
-        ? 'Video publish ho gaya!'
-        : 'Video upload ho gaya — moderation review ke liye queued hai.';
-      form.reset();
+      setBgUploadState({ visible: true, text: 'Upload complete!', progress: 100 });
+      showToast(
+        done.status === 'published'
+          ? 'Video publish ho gaya!'
+          : 'Video upload ho gaya — review ke liye queued hai.',
+      );
+      setTimeout(() => setBgUploadState({ visible: false }), 1200);
       loadFeed();
     } catch (err) {
-      statusEl.textContent = `Error: ${err.message}`;
+      const msg = `Upload error: ${err.message}`;
+      setBgUploadState({ visible: true, text: msg, progress: 0, isError: true });
+      showToast(msg);
     }
   });
 }

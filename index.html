@@ -30,6 +30,14 @@
   </div>
 </header>
 
+<div class="bg-upload-bar" id="bgUploadBar" hidden aria-live="polite">
+  <div class="bg-upload-row">
+    <span class="bg-upload-text" id="bgUploadText">Uploading video...</span>
+    <button class="bg-upload-close" id="bgUploadClose" type="button" aria-label="Dismiss upload status" hidden>×</button>
+  </div>
+  <div class="bg-upload-track"><div class="bg-upload-fill indeterminate" id="bgUploadFill"></div></div>
+</div>
+
 <main>
   <section id="home" class="page active">
     <div class="feed-scroller" id="feedScroller" aria-live="polite"></div>
