@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="app.css">
 <title>VTube — Watch • Create • Share</title>
 </head>
-<body>
+<body class="home-active">
 <header class="top-header" id="topHeader">
   <a class="brand" href="#home" aria-label="VTube Home"><img src="vtube-logo-transparent.png" alt="VTube" class="brand-logo"></a>
   <div class="tabs" role="tablist" aria-label="Feed Tabs">
@@ -41,32 +41,6 @@
 <main>
   <section id="home" class="page active">
     <div class="feed-scroller" id="feedScroller" aria-live="polite"></div>
-    <div class="actions fixed-actions" id="fixedActions" hidden aria-label="Video actions">
-      <div class="avatar-wrap">
-        <div class="creator-avatar" id="railAvatar">V</div>
-        <button class="plus" id="railFollowBtn" type="button" aria-label="Follow creator">+</button>
-      </div>
-      <div class="action">
-        <button class="action-btn" id="railLikeBtn" type="button" aria-label="Like"></button>
-        <small id="railLikeCount">0</small>
-      </div>
-      <div class="action">
-        <button class="action-btn" id="railCommentBtn" type="button" aria-label="Comments"></button>
-        <small id="railCommentCount">0</small>
-      </div>
-      <div class="action">
-        <button class="action-btn" id="railSaveBtn" type="button" aria-label="Save"></button>
-        <small>Save</small>
-      </div>
-      <div class="action">
-        <button class="action-btn" id="railShareBtn" type="button" aria-label="Share"></button>
-        <small>Share</small>
-      </div>
-      <div class="action">
-        <button class="action-btn" id="railGiftBtn" type="button" aria-label="Gift"></button>
-        <small>Gift</small>
-      </div>
-    </div>
   </section>
 
   <section id="explore" class="page page-pad">
@@ -167,6 +141,33 @@
     <span>Profile</span>
   </button>
 </nav>
+
+<div class="actions fixed-actions" id="fixedActions" hidden aria-label="Video actions">
+  <div class="avatar-wrap">
+    <div class="creator-avatar" id="railAvatar">V</div>
+    <button class="plus" id="railFollowBtn" type="button" aria-label="Follow creator">+</button>
+  </div>
+  <div class="action">
+    <button class="action-btn" id="railLikeBtn" type="button" aria-label="Like"></button>
+    <small id="railLikeCount">0</small>
+  </div>
+  <div class="action">
+    <button class="action-btn" id="railCommentBtn" type="button" aria-label="Comments"></button>
+    <small id="railCommentCount">0</small>
+  </div>
+  <div class="action">
+    <button class="action-btn" id="railSaveBtn" type="button" aria-label="Save"></button>
+    <small>Save</small>
+  </div>
+  <div class="action">
+    <button class="action-btn" id="railShareBtn" type="button" aria-label="Share"></button>
+    <small>Share</small>
+  </div>
+  <div class="action">
+    <button class="action-btn" id="railGiftBtn" type="button" aria-label="Gift"></button>
+    <small>Gift</small>
+  </div>
+</div>
 
 <script src="supabase-config.js" onerror="window.VTUBE_SUPABASE=null"></script>
 <script type="module" src="app.js"></script>

@@ -23,6 +23,8 @@ const state = {
   activeCategory: 'all',
   deferredPrompt: null,
   trackedViews: new Set(),
+  activeFeedItem: null,
+  isMuted: true,
 };
 
 function currentUserId() {
@@ -197,9 +199,16 @@ function showPage(id) {
   document.querySelectorAll('.bottom-nav button').forEach((b) => {
     b.classList.toggle('active', b.dataset.page === id);
   });
+  document.body.classList.toggle('home-active', id === 'home');
   const header = document.getElementById('topHeader');
   header.classList.toggle('solid', id !== 'home');
   window.scrollTo(0, 0);
+
+  if (id !== 'home') {
+    pauseAllVideos();
+  } else if (state.activeFeedItem) {
+    activateCard(state.activeFeedItem, getActiveCardElement());
+  }
 
   if (id === 'inbox') loadInbox();
   if (id === 'profile') renderProfile();
@@ -296,6 +305,44 @@ function wireFixedActionRail() {
   });
 }
 
+function pauseAllVideos(exceptVideo = null) {
+  document.querySelectorAll('#feedScroller video').forEach((v) => {
+    if (v !== exceptVideo) {
+      v.pause();
+      const card = v.closest('.feed-card');
+      card?.querySelector('[data-action="play"]')?.classList.remove('hidden');
+    }
+  });
+}
+
+function activateCard(item, card) {
+  if (!item) return;
+  syncFixedActionRail(item);
+  const videoEl = card?.querySelector('video') || null;
+  const playBtn = card?.querySelector('[data-action="play"]') || null;
+
+  pauseAllVideos(videoEl);
+  if (!videoEl || !document.body.classList.contains('home-active')) return;
+
+  videoEl.muted = Boolean(state.isMuted);
+  const playPromise = videoEl.play();
+  if (playPromise && typeof playPromise.then === 'function') {
+    playPromise
+      .then(() => {
+        playBtn?.classList.add('hidden');
+      })
+      .catch(() => {
+        // Mobile browsers block unmuted autoplay before a tap; fall back to muted autoplay.
+        videoEl.muted = true;
+        videoEl.play().then(() => {
+          playBtn?.classList.add('hidden');
+        }).catch(() => {
+          playBtn?.classList.remove('hidden');
+        });
+      });
+  }
+}
+
 function renderFeedCards(items, { statusNote = null } = {}) {
   const container = document.getElementById('feedScroller');
   wireFixedActionRail();
@@ -371,7 +418,8 @@ function renderFeedCards(items, { statusNote = null } = {}) {
       </article>`;
   }).join('');
 
-  syncFixedActionRail(items[0]);
+  const firstCard = container.querySelector('.feed-card');
+  activateCard(items[0], firstCard);
 
   container.querySelectorAll('.feed-card').forEach((card) => {
     const id = card.dataset.id;
@@ -383,6 +431,8 @@ function renderFeedCards(items, { statusNote = null } = {}) {
     if (videoEl) {
       const togglePlay = () => {
         if (videoEl.paused) {
+          state.isMuted = false;
+          pauseAllVideos(videoEl);
           videoEl.muted = false;
           videoEl.play().catch(() => {});
           playBtn?.classList.add('hidden');
@@ -425,7 +475,7 @@ function renderFeedCards(items, { statusNote = null } = {}) {
           if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
             const match = items.find((x) => x.id === entry.target.dataset.id);
             if (match && state.activeFeedItem?.id !== match.id) {
-              syncFixedActionRail(match);
+              activateCard(match, entry.target);
             }
           }
         }
@@ -434,7 +484,35 @@ function renderFeedCards(items, { statusNote = null } = {}) {
     );
     container.querySelectorAll('.feed-card').forEach((card) => activeFeedObserver.observe(card));
   }
+
+  // Fallback for fast Android flick scrolling: keep ONLY the center-most video playing.
+  let scrollSnapTimer = null;
+  container.onscroll = () => {
+    clearTimeout(scrollSnapTimer);
+    scrollSnapTimer = setTimeout(() => {
+      const rect = container.getBoundingClientRect();
+      const midY = rect.top + rect.height / 2;
+      let bestCard = null;
+      let bestDist = Infinity;
+      container.querySelectorAll('.feed-card').forEach((card) => {
+        const cRect = card.getBoundingClientRect();
+        const dist = Math.abs(cRect.top + cRect.height / 2 - midY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestCard = card;
+        }
+      });
+      if (bestCard) {
+        const match = items.find((x) => x.id === bestCard.dataset.id);
+        if (match) activateCard(match, bestCard);
+      }
+    }, 100);
+  };
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseAllVideos();
+});
 
 async function loadFeed() {
   if (state.tab === 'live') {

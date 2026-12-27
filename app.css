@@ -25,6 +25,12 @@ html, body {
   overflow-x: hidden;
 }
 
+body.home-active {
+  overflow: hidden;
+  height: 100dvh;
+  overscroll-behavior-y: none;
+}
+
 button, input, select, textarea {
   font: inherit;
 }
@@ -356,19 +362,19 @@ main {
   backdrop-filter: blur(6px);
 }
 
-/* Right-side action rail — FIXED in place during vertical scroll, even spacing */
+/* Right-side action rail — FIXED in place directly on body, never scrolls */
 .actions {
   position: fixed;
   right: 10px;
-  bottom: 92px;
+  bottom: calc(88px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  z-index: 6;
+  z-index: 10;
 }
 .actions[hidden],
-.page:not(.active) .actions {
+body:not(.home-active) .fixed-actions {
   display: none;
 }
 
