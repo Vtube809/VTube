@@ -9,7 +9,7 @@ RUN npm install --omit=dev --no-audit --no-fund
 
 COPY server ./server
 COPY index.html app.css app.js manifest.webmanifest sw.js ./
-COPY vtube-logo-transparent.png vtube-master-logo.png vtube-icon-192.png vtube-icon-512.png ./
+COPY vtube-logo-transparent.png vtube-icon-192-transparent.png vtube-icon-512-transparent.png vtube-master-logo.png vtube-icon-192.png vtube-icon-512.png ./
 
 USER node
 EXPOSE 8080
