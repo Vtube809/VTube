@@ -1,7 +1,9 @@
-// VTube frontend wired to Google Cloud Run API + Firebase Auth (when configured).
-// Honest fallback: never fabricates live server data when DB/Auth is not yet provisioned.
+// VTube frontend: supports Supabase Free Tier (default recommended) or Cloud Run API.
+// Graceful demo fallback when neither backend is configured yet.
+import * as supa from './supabase-client.js';
 
 const state = {
+  mode: 'demo', // 'supabase' | 'cloudrun' | 'demo'
   capabilities: {
     databaseConfigured: false,
     storageConfigured: false,
@@ -11,6 +13,7 @@ const state = {
   config: null,
   firebaseAuth: null,
   firebaseUser: null,
+  supabaseUser: null,
   idToken: null,
   me: null,
   tab: 'foryou',
@@ -21,6 +24,15 @@ const state = {
   deferredPrompt: null,
   trackedViews: new Set(),
 };
+
+function currentUserId() {
+  if (state.mode === 'supabase') return state.supabaseUser?.id || null;
+  return state.me?.profile?.id || null;
+}
+
+function isSignedIn() {
+  return state.mode === 'supabase' ? Boolean(state.supabaseUser) : Boolean(state.firebaseUser);
+}
 
 const ICON = {
   heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5S4 15.2 4 9.2A4.7 4.7 0 0 1 12 6a4.7 4.7 0 0 1 8 3.2c0 6-8 11.3-8 11.3z"/></svg>',
@@ -362,6 +374,25 @@ async function loadFeed() {
     renderFeedCards([]);
     return;
   }
+  if (state.mode === 'supabase') {
+    if (state.tab === 'following' && !state.supabaseUser) {
+      renderFeedCards([], { statusNote: 'Following feed dekhne ke liye login karein.' });
+      return;
+    }
+    try {
+      const data = await supa.fetchFeed({
+        tab: state.tab,
+        userId: currentUserId(),
+        limit: 15,
+      });
+      state.feedItems = data.items || [];
+      renderFeedCards(state.feedItems);
+    } catch (err) {
+      showToast(`Feed load error: ${err.message}`);
+      renderFeedCards([], { statusNote: err.message });
+    }
+    return;
+  }
   if (!state.capabilities.databaseConfigured) {
     state.feedItems = state.tab === 'trending'
       ? [...DEMO_CARDS].sort((a, b) => b.totalViews - a.totalViews)
@@ -386,8 +417,15 @@ async function loadFeed() {
 }
 
 function requireSignedIn(actionLabel) {
+  if (state.mode === 'supabase') {
+    if (!state.supabaseUser) {
+      openAuthSheet();
+      return false;
+    }
+    return true;
+  }
   if (!state.capabilities.databaseConfigured || !state.capabilities.firebaseAuthConfigured) {
-    showToast(`${actionLabel} Cloud SQL + Firebase Auth setup ke baad live hoga.`);
+    showToast(`${actionLabel} Supabase setup ke baad live hoga (docs/SUPABASE-SETUP.md).`);
     return false;
   }
   if (!state.firebaseUser) {
@@ -409,9 +447,19 @@ async function handleLike(item, card) {
   }
   if (!requireSignedIn('Like')) return;
   try {
-    const res = await apiFetch(`/api/videos/${item.id}/like`, { method: item.likedByMe ? 'DELETE' : 'POST' });
-    item.likedByMe = res.liked;
-    item.likeCount = res.likeCount;
+    let nextLiked;
+    let nextCount = item.likeCount;
+    if (state.mode === 'supabase') {
+      const res = await supa.toggleLike(item.id, currentUserId(), item.likedByMe);
+      nextLiked = res.liked;
+      nextCount = Math.max(0, item.likeCount + (nextLiked ? 1 : -1));
+    } else {
+      const res = await apiFetch(`/api/videos/${item.id}/like`, { method: item.likedByMe ? 'DELETE' : 'POST' });
+      nextLiked = res.liked;
+      nextCount = res.likeCount;
+    }
+    item.likedByMe = nextLiked;
+    item.likeCount = nextCount;
     const btn = card.querySelector('[data-action="like"]');
     btn.classList.toggle('liked', item.likedByMe);
     btn.innerHTML = item.likedByMe ? ICON.heartFill : ICON.heart;
@@ -432,7 +480,9 @@ async function handleSave(item, card) {
   }
   if (!requireSignedIn('Save')) return;
   try {
-    const res = await apiFetch(`/api/videos/${item.id}/save`, { method: item.savedByMe ? 'DELETE' : 'POST' });
+    const res = state.mode === 'supabase'
+      ? await supa.toggleSave(item.id, currentUserId(), item.savedByMe)
+      : await apiFetch(`/api/videos/${item.id}/save`, { method: item.savedByMe ? 'DELETE' : 'POST' });
     item.savedByMe = res.saved;
     const btn = card.querySelector('[data-action="save"]');
     btn.classList.toggle('saved', item.savedByMe);
@@ -461,7 +511,9 @@ async function handleFollow(item, card) {
   }
   if (!requireSignedIn('Follow')) return;
   try {
-    const res = await apiFetch(`/api/users/${item.creatorId}/follow`, { method: item.followingCreator ? 'DELETE' : 'POST' });
+    const res = state.mode === 'supabase'
+      ? await supa.toggleFollow(item.creatorId, currentUserId(), item.followingCreator)
+      : await apiFetch(`/api/users/${item.creatorId}/follow`, { method: item.followingCreator ? 'DELETE' : 'POST' });
     item.followingCreator = res.following;
     const plus = card.querySelector('.plus');
     const pill = card.querySelector('.follow-pill');
@@ -503,15 +555,17 @@ function shareVideo(item) {
 // ---------------------------------------------------------------------------
 async function openCommentsSheet(item) {
   if (item.isPreview) {
-    openSheet('Comments', '<p class="muted">Comments Cloud SQL connect hone par live honge.</p>');
+    openSheet('Comments', '<p class="muted">Comments Supabase connect hone par live honge (<code>docs/SUPABASE-SETUP.md</code>).</p>');
     return;
   }
   state.activeCommentVideoId = item.id;
   openSheet('Comments', '<p class="muted">Loading comments...</p>');
   try {
-    const data = await apiFetch(`/api/videos/${item.id}/comments`);
-    const listHtml = (data.items || []).length
-      ? data.items.map((c) => `
+    const comments = state.mode === 'supabase'
+      ? await supa.fetchComments(item.id)
+      : (await apiFetch(`/api/videos/${item.id}/comments`)).items || [];
+    const listHtml = comments.length
+      ? comments.map((c) => `
           <div class="comment-item">
             <b>@${escapeHtml(c.username)}</b>
             <p>${escapeHtml(c.body)}</p>
@@ -519,7 +573,7 @@ async function openCommentsSheet(item) {
       : '<p class="muted">Abhi koi comment nahi hai.</p>';
 
     openSheet(
-      `Comments (${data.items.length})`,
+      `Comments (${comments.length})`,
       `
         <form id="commentForm">
           <input type="text" id="commentInput" maxlength="2000" placeholder="Comment likhein..." required>
@@ -534,7 +588,11 @@ async function openCommentsSheet(item) {
       const body = document.getElementById('commentInput').value.trim();
       if (!body) return;
       try {
-        await apiFetch(`/api/videos/${item.id}/comments`, { method: 'POST', body: { body } });
+        if (state.mode === 'supabase') {
+          await supa.postComment(item.id, currentUserId(), body);
+        } else {
+          await apiFetch(`/api/videos/${item.id}/comments`, { method: 'POST', body: { body } });
+        }
         showToast('Comment post ho gaya');
         openCommentsSheet(item);
       } catch (err) {
@@ -622,11 +680,11 @@ async function initFirebaseIfConfigured() {
 }
 
 function openAuthSheet() {
-  if (!state.firebaseAuth) {
+  if (state.mode !== 'supabase' && !state.firebaseAuth) {
     openSheet(
       'Login / Sign up',
-      `<p class="muted">Firebase Web Auth abhi configure nahi hua hai. Cloud Run env vars mein <code>FIREBASE_WEB_API_KEY</code>, <code>FIREBASE_WEB_AUTH_DOMAIN</code>, aur <code>FIREBASE_WEB_APP_ID</code> set karne ke baad Email login live ho jayega.</p>
-       <p class="muted">Setup guide: <code>docs/DEPLOY-GCP.md</code></p>`,
+      `<p class="muted">Free Supabase Auth connect karne ke liye apna <strong>Project URL</strong> aur <strong>anon / publishable key</strong> <code>supabase-config.js</code> mein add karein.</p>
+       <p class="muted">Guide: <code>docs/SUPABASE-SETUP.md</code></p>`,
     );
     return;
   }
@@ -656,13 +714,23 @@ function openAuthSheet() {
     const email = document.getElementById('authEmail').value.trim();
     const password = document.getElementById('authPassword').value;
     try {
-      const { auth, signInWithEmailAndPassword, createUserWithEmailAndPassword } = state.firebaseAuth;
-      if (mode === 'signup') {
-        await createUserWithEmailAndPassword(auth, email, password);
-        showToast('Account ban gaya!');
+      if (state.mode === 'supabase') {
+        if (mode === 'signup') {
+          await supa.signUpWithEmail(email, password);
+          showToast('Account ban gaya! Email confirm karein (agar OTP/link enabled ho).');
+        } else {
+          await supa.signInWithEmail(email, password);
+          showToast('Login successful!');
+        }
       } else {
-        await signInWithEmailAndPassword(auth, email, password);
-        showToast('Login successful!');
+        const { auth, signInWithEmailAndPassword, createUserWithEmailAndPassword } = state.firebaseAuth;
+        if (mode === 'signup') {
+          await createUserWithEmailAndPassword(auth, email, password);
+          showToast('Account ban gaya!');
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+          showToast('Login successful!');
+        }
       }
       closeSheet();
     } catch (err) {
@@ -672,6 +740,16 @@ function openAuthSheet() {
 }
 
 async function refreshMe() {
+  if (state.mode === 'supabase') {
+    if (!state.supabaseUser) return;
+    try {
+      state.me = await supa.fetchMe(state.supabaseUser.id);
+      renderProfile();
+    } catch (err) {
+      console.warn('Supabase refreshMe failed:', err.message);
+    }
+    return;
+  }
   if (!state.idToken || !state.capabilities.databaseConfigured) return;
   try {
     state.me = await apiFetch('/api/me');
@@ -708,8 +786,8 @@ function wireCreateForm() {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!requireSignedIn('Video upload')) return;
-    if (!state.capabilities.storageConfigured) {
-      showToast('GCS_VIDEOS_BUCKET configure hone ke baad upload live hoga.');
+    if (state.mode !== 'supabase' && !state.capabilities.storageConfigured) {
+      showToast('Storage configure hone ke baad upload live hoga.');
       return;
     }
 
@@ -725,6 +803,25 @@ function wireCreateForm() {
       const duration = await readVideoDuration(file);
       if (duration < 10 || duration > 30) {
         statusEl.textContent = `Duration ${duration.toFixed(1)}s hai — sirf 10–30 seconds allowed hai.`;
+        return;
+      }
+
+      if (state.mode === 'supabase') {
+        statusEl.textContent = 'Supabase Storage pe upload ho raha hai...';
+        const done = await supa.uploadVideoToSupabase({
+          file,
+          durationSeconds: Number(duration.toFixed(2)),
+          caption: document.getElementById('videoCaption').value.trim(),
+          category: document.getElementById('videoCategory').value,
+          isAiGenerated: document.getElementById('videoType').value === 'ai',
+          allowDownload: document.getElementById('allowDownload').checked,
+          userId: currentUserId(),
+        });
+        statusEl.textContent = done.status === 'published'
+          ? 'Video publish ho gaya!'
+          : 'Video upload ho gaya — moderation review ke liye queued hai.';
+        form.reset();
+        loadFeed();
         return;
       }
 
@@ -769,11 +866,37 @@ function wireCreateForm() {
 async function loadExploreResults() {
   const list = document.getElementById('exploreResults');
   if (!list) return;
-  if (!state.capabilities.databaseConfigured) {
-    list.innerHTML = '<p class="muted">Search aur category feed Cloud SQL connect hone par live honge.</p>';
+  const q = document.getElementById('searchInput')?.value.trim() || '';
+  if (state.mode === 'supabase') {
+    try {
+      const data = await supa.fetchFeed({
+        tab: 'trending',
+        category: state.activeCategory,
+        q,
+        userId: currentUserId(),
+        limit: 20,
+      });
+      if (!data.items.length) {
+        list.innerHTML = '<p class="muted">Koi video nahi mila.</p>';
+        return;
+      }
+      list.innerHTML = data.items.map((v) => `
+        <div class="video-list-item">
+          <div>
+            <b>@${escapeHtml(v.creator.username)}</b>
+            <div class="muted">${escapeHtml(v.caption || 'Untitled video')}</div>
+          </div>
+          <span class="muted">${formatCount(v.totalViews)} views</span>
+        </div>`).join('');
+    } catch (err) {
+      list.innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`;
+    }
     return;
   }
-  const q = document.getElementById('searchInput')?.value.trim() || '';
+  if (!state.capabilities.databaseConfigured) {
+    list.innerHTML = '<p class="muted">Real search aur category feed Supabase connect hone par live honge (<code>docs/SUPABASE-SETUP.md</code>).</p>';
+    return;
+  }
   try {
     const params = new URLSearchParams({ tab: 'trending', limit: '20' });
     if (state.activeCategory && state.activeCategory !== 'all') params.set('category', state.activeCategory);
@@ -799,8 +922,12 @@ async function loadExploreResults() {
 async function loadInbox() {
   const el = document.getElementById('inboxContent');
   if (!el) return;
-  if (!state.firebaseUser || !state.capabilities.databaseConfigured) {
-    el.innerHTML = '<div class="panel"><p class="muted">Notifications, comments, aur gifts dekhne ke liye login karein (Cloud SQL + Firebase Auth setup ke baad).</p></div>';
+  if (!isSignedIn() || state.mode === 'demo') {
+    el.innerHTML = '<div class="panel"><p class="muted">Notifications, comments, aur gifts dekhne ke liye login karein (Supabase setup ke baad).</p></div>';
+    return;
+  }
+  if (state.mode === 'supabase') {
+    el.innerHTML = '<div class="panel"><p class="muted">Logged in! Gifts, comments, aur deletion history aapke Profile aur videos par sync ho rahi hain.</p></div>';
     return;
   }
   el.innerHTML = '<div class="panel"><p class="muted">Loading inbox...</p></div>';
@@ -830,9 +957,9 @@ function renderProfile() {
   const el = document.getElementById('profileContent');
   if (!el) return;
   if (!state.me) {
-    const setupMsg = state.capabilities.databaseConfigured && state.capabilities.firebaseAuthConfigured
+    const setupMsg = state.mode === 'supabase' || (state.capabilities.databaseConfigured && state.capabilities.firebaseAuthConfigured)
       ? 'Login ya Sign up karke apna profile aur Creator Dashboard access karein.'
-      : 'Backend status: Cloud SQL / Firebase Auth env vars abhi configure hone baki hain.';
+      : 'Free Supabase backend connect karne ke liye docs/SUPABASE-SETUP.md follow karein.';
     el.innerHTML = `
       <div class="panel">
         <b>VTube Member</b>
@@ -894,7 +1021,11 @@ function renderProfile() {
     </div>`;
 
   document.getElementById('signOutBtn')?.addEventListener('click', () => {
-    state.firebaseAuth?.signOut(state.firebaseAuth.auth);
+    if (state.mode === 'supabase') {
+      supa.signOutUser();
+    } else {
+      state.firebaseAuth?.signOut(state.firebaseAuth.auth);
+    }
   });
   document.getElementById('editProfileBtn')?.addEventListener('click', () => {
     openSheet(
@@ -912,14 +1043,16 @@ function renderProfile() {
     document.getElementById('editProfileForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
-        await apiFetch('/api/me', {
-          method: 'PATCH',
-          body: {
-            displayName: document.getElementById('epName').value,
-            username: document.getElementById('epUser').value,
-            bio: document.getElementById('epBio').value,
-          },
-        });
+        const payload = {
+          displayName: document.getElementById('epName').value,
+          username: document.getElementById('epUser').value,
+          bio: document.getElementById('epBio').value,
+        };
+        if (state.mode === 'supabase') {
+          await supa.updateMyProfile(currentUserId(), payload);
+        } else {
+          await apiFetch('/api/me', { method: 'PATCH', body: payload });
+        }
         showToast('Profile update ho gaya');
         closeSheet();
         refreshMe();
@@ -1017,18 +1150,42 @@ async function boot() {
   wireCreateForm();
   wirePwaInstall();
 
-  try {
-    const [health, cfg] = await Promise.all([
-      apiFetch('/api/health').catch(() => null),
-      apiFetch('/api/config').catch(() => null),
-    ]);
-    if (health?.capabilities) state.capabilities = health.capabilities;
-    if (cfg) state.config = cfg;
-  } catch {
-    // Graceful preview fallback
+  if (supa.isSupabaseConfigured()) {
+    state.mode = 'supabase';
+    try {
+      const user = await supa.initSupabase(async (nextUser) => {
+        state.supabaseUser = nextUser;
+        if (nextUser) {
+          await refreshMe();
+        } else {
+          state.me = null;
+        }
+        renderProfile();
+        if (state.tab === 'following') loadFeed();
+      });
+      state.supabaseUser = user;
+      if (user) await refreshMe();
+    } catch (err) {
+      console.warn('Supabase init failed:', err.message);
+      state.mode = 'demo';
+    }
+  } else {
+    try {
+      const [health, cfg] = await Promise.all([
+        apiFetch('/api/health').catch(() => null),
+        apiFetch('/api/config').catch(() => null),
+      ]);
+      if (health?.capabilities) {
+        state.capabilities = health.capabilities;
+        if (health.capabilities.databaseConfigured) state.mode = 'cloudrun';
+      }
+      if (cfg) state.config = cfg;
+    } catch {
+      // Graceful demo fallback
+    }
+    await initFirebaseIfConfigured();
   }
 
-  await initFirebaseIfConfigured();
   await loadFeed();
   renderProfile();
 }

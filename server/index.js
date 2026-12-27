@@ -1268,6 +1268,7 @@ const STATIC_FILES = new Map([
   ['/index.html', { file: 'index.html', cache: 'no-cache' }],
   ['/app.css', { file: 'app.css', cache: 'no-cache', type: 'text/css' }],
   ['/app.js', { file: 'app.js', cache: 'no-cache', type: 'application/javascript' }],
+  ['/supabase-client.js', { file: 'supabase-client.js', cache: 'no-cache', type: 'application/javascript' }],
   ['/sw.js', { file: 'sw.js', cache: 'no-cache' }],
   ['/manifest.webmanifest', { file: 'manifest.webmanifest', cache: 'no-cache', type: 'application/manifest+json' }],
   ['/vtube-logo-transparent.png', { file: 'vtube-logo-transparent.png', cache: 'public, max-age=86400' }],
