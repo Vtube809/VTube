@@ -17,17 +17,17 @@ header{height:66px;position:sticky;top:0;z-index:8;background:#21003f;display:fl
 .brand{display:flex;align-items:center;font-size:27px;font-weight:900;letter-spacing:-1px}.brand-logo{display:block;width:148px;height:52px;object-fit:contain;object-position:left center}
 .head-actions{display:flex;gap:16px;align-items:center}.head-actions button{background:none;color:white;font-size:27px;padding:4px}
 main{max-width:760px;margin:auto;padding-bottom:78px}
-.tabs{display:flex;gap:5px;background:#fff;padding:10px 8px;overflow:auto;white-space:nowrap;position:sticky;top:66px;z-index:6}
-.tab{background:transparent;color:#261334;font-weight:800;padding:10px 15px;border-radius:24px;flex:1}
-.tab.active{background:linear-gradient(110deg,#9a00f5,#5a16ce);color:#fff;box-shadow:0 3px 10px #8b21d977}
+.tabs{display:flex;gap:5px;background:transparent;padding:8px 8px;overflow:auto;white-space:nowrap;position:sticky;top:66px;z-index:6}
+.tab{background:transparent;color:#ffffffd9;font-weight:800;padding:10px 12px;border-radius:24px;flex:1;text-shadow:0 1px 4px #000}
+.tab.active{background:#ffffff24;color:#fff;box-shadow:inset 0 -2px 0 #fff}
 .feed{position:relative;height:calc(100dvh - 214px);min-height:560px;max-height:850px;margin:0;background:#23003e;overflow:hidden}
 .creator-visual{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 28%,#a64ce8 0,#5c168e 38%,#260044 74%,#120020 100%);display:flex;justify-content:center;align-items:flex-end}
 .portrait{position:absolute;bottom:-3%;height:84%;width:78%;border-radius:48% 48% 0 0;background:linear-gradient(145deg,#f4d0ff 0%,#b46bd6 22%,#67228e 60%,#290047 100%);opacity:.22;filter:blur(2px)}
 .stage{position:absolute;inset:0;background:linear-gradient(180deg,#16002000 43%,#10001fe8 100%)}
 .play{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:66px;height:66px;border-radius:50%;background:#ffffff24;color:white;font-size:32px;display:grid;place-items:center}
-.actions{position:absolute;right:12px;bottom:145px;display:flex;flex-direction:column;gap:12px;align-items:center;z-index:2}
+.actions{position:absolute;right:12px;bottom:105px;display:flex;flex-direction:column;gap:8px;align-items:center;z-index:2}
 .action{display:flex;flex-direction:column;align-items:center;gap:3px;color:white;font-weight:800;font-size:12px;text-shadow:0 1px 4px #000}
-.action button{width:48px;height:48px;border-radius:50%;background:#18002fbd;color:#fff;font-size:25px}
+.action button{width:48px;height:42px;border-radius:0;background:transparent;color:#fff;font-size:29px;padding:0;text-shadow:0 1px 5px #000}
 .action small{font-size:12px}
 .creator-avatar{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#f8d3ff,#9c48e4);border:2px solid white;display:grid;place-items:center;color:#541078;font-size:22px}
 .plus{color:#fff;background:#ed22b8;border:2px solid #fff;border-radius:50%;width:24px;height:24px;text-align:center;line-height:20px;margin-top:-13px}
@@ -66,6 +66,7 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid #8054a0;
 <div class="action"><div class="creator-avatar">☺</div><div class="plus">+</div></div>
 <div class="action"><button onclick="like(this)">♡</button><small id="likes">52.4K</small></div>
 <div class="action"><button onclick="showToast('Comments सुविधा अगले चरण में जुड़ेगी')">●●</button><small>1,240</small></div>
+<div class="action"><button aria-label="Save" onclick="showToast('Saved videos सुविधा login जुड़ने पर चालू होगी')">▢</button><small>Save</small></div>
 <div class="action"><button onclick="shareVideo()">➦</button><small>2,830</small></div>
 <div class="action"><button onclick="showToast('Gifts सुविधा अगले चरण में जुड़ेगी')">🎁</button><small>Gift</small></div>
 </div>
