@@ -1,0 +1,920 @@
+// VTube frontend wired to Google Cloud Run API + Firebase Auth (when configured).
+// Honest fallback: never fabricates live server data when DB/Auth is not yet provisioned.
+
+const state = {
+  capabilities: {
+    databaseConfigured: false,
+    storageConfigured: false,
+    firebaseAuthConfigured: false,
+    cronSecretConfigured: false,
+  },
+  config: null,
+  firebaseAuth: null,
+  firebaseUser: null,
+  idToken: null,
+  me: null,
+  tab: 'foryou',
+  feedItems: [],
+  activeCommentVideoId: null,
+  activeGiftTarget: null,
+  activeCategory: 'all',
+  deferredPrompt: null,
+  trackedViews: new Set(),
+};
+
+const ICON = {
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5S4 15.2 4 9.2A4.7 4.7 0 0 1 12 6a4.7 4.7 0 0 1 8 3.2c0 6-8 11.3-8 11.3z"/></svg>',
+  heartFill: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5S4 15.2 4 9.2A4.7 4.7 0 0 1 12 6a4.7 4.7 0 0 1 8 3.2c0 6-8 11.3-8 11.3z"/></svg>',
+  comment: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-8 8 8.4 8.4 0 0 1-3.5-.8L4 20l1-4.7A7.9 7.9 0 0 1 4 12a8 8 0 0 1 8-8 8 8 0 0 1 9 8z"/></svg>',
+  bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4h12a1 1 0 0 1 1 1v16l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg>',
+  bookmarkFill: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h12a1 1 0 0 1 1 1v16l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 5l7 7-7 7M21 12H9a5 5 0 0 0-5 5v2"/></svg>',
+  gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13M12 8c-2 0-4-1.2-4-2.8C8 3.9 9 3 10.2 3c1.1 0 1.8 1 1.8 2.5C12 4 12.7 3 13.8 3 15 3 16 3.9 16 5.2 16 6.8 14 8 12 8z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+};
+
+const PREVIEW_CARD = {
+  id: 'preview-demo',
+  isPreview: true,
+  creatorId: null,
+  creator: { username: 'GyanPatiOfficial', displayName: 'GyanPati', isVerifiedCreator: true },
+  caption: 'आज का ज्ञान प्रश्न! क्या आप सही जवाब दे पाएंगे? #VTube #ShortVideo',
+  category: 'knowledge',
+  durationSeconds: 20,
+  isAiGenerated: false,
+  aiLabel: null,
+  allowComments: true,
+  allowDownload: false,
+  totalViews: 0,
+  likeCount: 0,
+  commentCount: 0,
+  likedByMe: false,
+  savedByMe: false,
+  followingCreator: false,
+  playbackUrl: null,
+};
+
+function escapeHtml(text) {
+  return String(text ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function formatCount(n) {
+  const num = Number(n) || 0;
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
+  return String(num);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
+}
+
+async function apiFetch(url, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (state.idToken) headers.Authorization = `Bearer ${state.idToken}`;
+  if (options.body && typeof options.body === 'object' && !(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(options.body);
+  }
+  const res = await fetch(url, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.message || data.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    err.code = data.error;
+    throw err;
+  }
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// Navigation & Sheets
+// ---------------------------------------------------------------------------
+function showPage(id) {
+  document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.id === id));
+  document.querySelectorAll('.bottom-nav button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.page === id);
+  });
+  const header = document.getElementById('topHeader');
+  header.classList.toggle('solid', id !== 'home');
+  window.scrollTo(0, 0);
+
+  if (id === 'inbox') loadInbox();
+  if (id === 'profile') renderProfile();
+  if (id === 'explore') loadExploreResults();
+}
+
+function openSheet(title, bodyHtml) {
+  document.getElementById('sheetTitle').textContent = title;
+  document.getElementById('sheetBody').innerHTML = bodyHtml;
+  document.getElementById('sheetBackdrop').classList.add('open');
+}
+
+function closeSheet() {
+  document.getElementById('sheetBackdrop').classList.remove('open');
+}
+
+// ---------------------------------------------------------------------------
+// Feed rendering & actions
+// ---------------------------------------------------------------------------
+function renderFeedCards(items, { statusNote = null } = {}) {
+  const container = document.getElementById('feedScroller');
+  if (state.tab === 'live') {
+    container.innerHTML = `
+      <div class="live-empty">
+        <span class="badge">COMING SOON</span>
+        <h2>VTube Live</h2>
+        <p class="muted" style="max-width:300px">Live streaming abhi development mein hai. Abhi For You aur Trending tabs mein 10–30s short videos dekhein.</p>
+      </div>`;
+    return;
+  }
+
+  if (!items.length) {
+    container.innerHTML = `
+      <div class="live-empty">
+        <span class="badge">NO VIDEOS YET</span>
+        <h3>${state.tab === 'following' ? 'Abhi kisi creator ko follow nahi kiya' : 'Feed khaali hai'}</h3>
+        <p class="muted" style="max-width:300px">${statusNote || 'Pehla 10–30 second ka video upload karein ya baad mein check karein.'}</p>
+        <button class="primary" type="button" data-go-create>＋ Video Upload Karein</button>
+      </div>`;
+    const btn = container.querySelector('[data-go-create]');
+    if (btn) btn.addEventListener('click', () => showPage('create'));
+    return;
+  }
+
+  container.innerHTML = items.map((v) => {
+    const initial = escapeHtml((v.creator?.displayName || v.creator?.username || 'V').charAt(0).toUpperCase());
+    const handle = escapeHtml(v.creator?.username || 'creator');
+    const verified = v.creator?.isVerifiedCreator ? '<span class="verified" title="Verified Creator">●</span>' : '';
+    const chipHtml = statusNote ? `<div class="status-chip">${escapeHtml(statusNote)}</div>` : '';
+    const mediaHtml = v.playbackUrl
+      ? `<video src="${escapeHtml(v.playbackUrl)}" playsinline loop muted preload="metadata" data-video-id="${escapeHtml(v.id)}"></video>`
+      : `<div class="creator-visual"><div class="portrait"></div></div>`;
+
+    return `
+      <article class="feed-card" data-id="${escapeHtml(v.id)}">
+        ${chipHtml}
+        ${mediaHtml}
+        <div class="stage"></div>
+        <button class="play-btn ${v.playbackUrl ? '' : 'hidden'}" type="button" aria-label="Play / Pause" data-action="play">${ICON.play}</button>
+
+        <div class="actions">
+          <div class="avatar-wrap">
+            <div class="creator-avatar">${initial}</div>
+            <button class="plus ${v.followingCreator ? 'following' : ''}" type="button" aria-label="Follow creator" data-action="follow">${v.followingCreator ? '✓' : '+'}</button>
+          </div>
+          <div class="action">
+            <button class="action-btn ${v.likedByMe ? 'liked' : ''}" type="button" aria-label="Like" data-action="like">${v.likedByMe ? ICON.heartFill : ICON.heart}</button>
+            <small data-role="like-count">${v.isPreview ? '—' : formatCount(v.likeCount)}</small>
+          </div>
+          <div class="action">
+            <button class="action-btn" type="button" aria-label="Comments" data-action="comment">${ICON.comment}</button>
+            <small>${v.isPreview ? '—' : formatCount(v.commentCount)}</small>
+          </div>
+          <div class="action">
+            <button class="action-btn ${v.savedByMe ? 'saved' : ''}" type="button" aria-label="Save" data-action="save">${v.savedByMe ? ICON.bookmarkFill : ICON.bookmark}</button>
+            <small>Save</small>
+          </div>
+          <div class="action">
+            <button class="action-btn" type="button" aria-label="Share" data-action="share">${ICON.share}</button>
+            <small>Share</small>
+          </div>
+          <div class="action">
+            <button class="action-btn" type="button" aria-label="Gift" data-action="gift">${ICON.gift}</button>
+            <small>Gift</small>
+          </div>
+        </div>
+
+        <div class="video-meta">
+          <div class="creator-line">
+            <span class="handle">@${handle}</span>
+            ${verified}
+            <button class="follow-pill ${v.followingCreator ? 'following' : ''}" type="button" data-action="follow">${v.followingCreator ? 'Following' : 'Follow'}</button>
+          </div>
+          ${v.isAiGenerated ? `<span class="ai-badge">${escapeHtml(v.aiLabel || 'AI Generated')}</span>` : ''}
+          <p>${escapeHtml(v.caption)}</p>
+          <div class="meta-sub">
+            <span>${v.isPreview ? 'UI Preview' : `${formatCount(v.totalViews)} views`}</span>
+            <span>${Math.round(v.durationSeconds || 0)}s</span>
+            ${v.allowDownload ? '<button type="button" style="background:none;color:#ffd45a;padding:0;font-weight:700" data-action="download">Download</button>' : ''}
+          </div>
+        </div>
+      </article>`;
+  }).join('');
+
+  container.querySelectorAll('.feed-card').forEach((card) => {
+    const id = card.dataset.id;
+    const item = items.find((x) => x.id === id);
+    if (!item) return;
+
+    const videoEl = card.querySelector('video');
+    const playBtn = card.querySelector('[data-action="play"]');
+    if (videoEl) {
+      const togglePlay = () => {
+        if (videoEl.paused) {
+          videoEl.muted = false;
+          videoEl.play().catch(() => {});
+          playBtn?.classList.add('hidden');
+        } else {
+          videoEl.pause();
+          playBtn?.classList.remove('hidden');
+        }
+      };
+      videoEl.addEventListener('click', togglePlay);
+      playBtn?.addEventListener('click', togglePlay);
+      videoEl.addEventListener('timeupdate', () => {
+        if (!item.isPreview && videoEl.currentTime >= 3 && !state.trackedViews.has(item.id)) {
+          state.trackedViews.add(item.id);
+          apiFetch(`/api/videos/${item.id}/view`, {
+            method: 'POST',
+            body: { watchSeconds: Math.min(videoEl.currentTime, 30) },
+          }).catch(() => {});
+        }
+      });
+    }
+
+    card.querySelectorAll('[data-action="like"]').forEach((btn) =>
+      btn.addEventListener('click', () => handleLike(item, card)),
+    );
+    card.querySelectorAll('[data-action="save"]').forEach((btn) =>
+      btn.addEventListener('click', () => handleSave(item, card)),
+    );
+    card.querySelectorAll('[data-action="follow"]').forEach((btn) =>
+      btn.addEventListener('click', () => handleFollow(item, card)),
+    );
+    card.querySelector('[data-action="comment"]')?.addEventListener('click', () => openCommentsSheet(item));
+    card.querySelector('[data-action="share"]')?.addEventListener('click', () => shareVideo(item));
+    card.querySelector('[data-action="gift"]')?.addEventListener('click', () => openGiftSheet(item));
+    card.querySelector('[data-action="download"]')?.addEventListener('click', () => handleDownload(item));
+  });
+}
+
+async function loadFeed() {
+  if (state.tab === 'live') {
+    renderFeedCards([]);
+    return;
+  }
+  if (!state.capabilities.databaseConfigured) {
+    state.feedItems = [PREVIEW_CARD];
+    renderFeedCards(state.feedItems, { statusNote: 'Preview Mode • Cloud SQL setup pending' });
+    return;
+  }
+  if (state.tab === 'following' && !state.firebaseUser) {
+    renderFeedCards([], { statusNote: 'Following feed dekhne ke liye login karein.' });
+    return;
+  }
+  try {
+    const data = await apiFetch(`/api/feed?tab=${encodeURIComponent(state.tab)}&limit=10`);
+    state.feedItems = data.items || [];
+    renderFeedCards(state.feedItems);
+  } catch (err) {
+    showToast(`Feed load error: ${err.message}`);
+    renderFeedCards([], { statusNote: err.message });
+  }
+}
+
+function requireSignedIn(actionLabel) {
+  if (!state.capabilities.databaseConfigured || !state.capabilities.firebaseAuthConfigured) {
+    showToast(`${actionLabel} Cloud SQL + Firebase Auth setup ke baad live hoga.`);
+    return false;
+  }
+  if (!state.firebaseUser) {
+    openAuthSheet();
+    return false;
+  }
+  return true;
+}
+
+async function handleLike(item, card) {
+  if (item.isPreview) {
+    const btn = card.querySelector('[data-action="like"]');
+    item.likedByMe = !item.likedByMe;
+    btn.classList.toggle('liked', item.likedByMe);
+    btn.innerHTML = item.likedByMe ? ICON.heartFill : ICON.heart;
+    showToast('Preview mode: real likes DB connect hone par save honge.');
+    return;
+  }
+  if (!requireSignedIn('Like')) return;
+  try {
+    const res = await apiFetch(`/api/videos/${item.id}/like`, { method: item.likedByMe ? 'DELETE' : 'POST' });
+    item.likedByMe = res.liked;
+    item.likeCount = res.likeCount;
+    const btn = card.querySelector('[data-action="like"]');
+    btn.classList.toggle('liked', item.likedByMe);
+    btn.innerHTML = item.likedByMe ? ICON.heartFill : ICON.heart;
+    card.querySelector('[data-role="like-count"]').textContent = formatCount(item.likeCount);
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function handleSave(item, card) {
+  if (item.isPreview) {
+    showToast('Save feature Cloud SQL + Login connect hone par live hoga.');
+    return;
+  }
+  if (!requireSignedIn('Save')) return;
+  try {
+    const res = await apiFetch(`/api/videos/${item.id}/save`, { method: item.savedByMe ? 'DELETE' : 'POST' });
+    item.savedByMe = res.saved;
+    const btn = card.querySelector('[data-action="save"]');
+    btn.classList.toggle('saved', item.savedByMe);
+    btn.innerHTML = item.savedByMe ? ICON.bookmarkFill : ICON.bookmark;
+    showToast(res.saved ? 'Video save ho gaya' : 'Saved se hata diya');
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function handleFollow(item, card) {
+  if (item.isPreview || !item.creatorId) {
+    showToast('Follow feature Login connect hone par live hoga.');
+    return;
+  }
+  if (!requireSignedIn('Follow')) return;
+  try {
+    const res = await apiFetch(`/api/users/${item.creatorId}/follow`, { method: item.followingCreator ? 'DELETE' : 'POST' });
+    item.followingCreator = res.following;
+    const plus = card.querySelector('.plus');
+    const pill = card.querySelector('.follow-pill');
+    if (plus) {
+      plus.classList.toggle('following', res.following);
+      plus.textContent = res.following ? '✓' : '+';
+    }
+    if (pill) {
+      pill.classList.toggle('following', res.following);
+      pill.textContent = res.following ? 'Following' : 'Follow';
+    }
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function handleDownload(item) {
+  try {
+    const data = await apiFetch(`/api/videos/${item.id}/download`);
+    if (data.downloadUrl) window.open(data.downloadUrl, '_blank', 'noopener');
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+function shareVideo(item) {
+  const url = item.isPreview ? location.href : `${location.origin}/?video=${encodeURIComponent(item.id)}`;
+  if (navigator.share) {
+    navigator.share({ title: 'VTube', text: item.caption || 'VTube par video dekhein', url }).catch(() => {});
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(() => showToast('Link copy ho gaya!')).catch(() => showToast(url));
+  } else {
+    showToast('Browser share option use karein');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Comments & Gifts Sheets
+// ---------------------------------------------------------------------------
+async function openCommentsSheet(item) {
+  if (item.isPreview) {
+    openSheet('Comments', '<p class="muted">Comments Cloud SQL connect hone par live honge.</p>');
+    return;
+  }
+  state.activeCommentVideoId = item.id;
+  openSheet('Comments', '<p class="muted">Loading comments...</p>');
+  try {
+    const data = await apiFetch(`/api/videos/${item.id}/comments`);
+    const listHtml = (data.items || []).length
+      ? data.items.map((c) => `
+          <div class="comment-item">
+            <b>@${escapeHtml(c.username)}</b>
+            <p>${escapeHtml(c.body)}</p>
+          </div>`).join('')
+      : '<p class="muted">Abhi koi comment nahi hai.</p>';
+
+    openSheet(
+      `Comments (${data.items.length})`,
+      `
+        <form id="commentForm">
+          <input type="text" id="commentInput" maxlength="2000" placeholder="Comment likhein..." required>
+          <button class="primary" type="submit">Post Comment</button>
+        </form>
+        <div style="margin-top:12px">${listHtml}</div>
+      `,
+    );
+    document.getElementById('commentForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!requireSignedIn('Comment')) return;
+      const body = document.getElementById('commentInput').value.trim();
+      if (!body) return;
+      try {
+        await apiFetch(`/api/videos/${item.id}/comments`, { method: 'POST', body: { body } });
+        showToast('Comment post ho gaya');
+        openCommentsSheet(item);
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  } catch (err) {
+    openSheet('Comments', `<p class="muted">${escapeHtml(err.message)}</p>`);
+  }
+}
+
+async function openGiftSheet(item) {
+  if (item.isPreview || !item.creatorId) {
+    openSheet('Virtual Gifts', '<p class="muted">Virtual gifts Cloud SQL + Coin Wallet connect hone par live honge. Launch par cash conversion disabled hai.</p>');
+    return;
+  }
+  if (!requireSignedIn('Gift')) return;
+  openSheet('Virtual Gifts', '<p class="muted">Loading gifts...</p>');
+  try {
+    const data = await apiFetch('/api/gifts');
+    const grid = (data.items || []).map((g) => `
+      <button type="button" class="gift-card" data-gift-id="${escapeHtml(g.id)}">
+        <b>${escapeHtml(g.name)}</b>
+        <span>${Number(g.coin_price)} coins</span>
+      </button>`).join('');
+    openSheet(
+      'Send Virtual Gift',
+      `<p class="muted">Sirf virtual coins — abhi cash conversion disabled hai.</p><div class="gift-grid">${grid}</div>`,
+    );
+    document.querySelectorAll('[data-gift-id]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          const idem = `gift-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+          await apiFetch('/api/gifts/send', {
+            method: 'POST',
+            body: {
+              giftId: btn.dataset.giftId,
+              receiverId: item.creatorId,
+              videoId: item.id,
+              quantity: 1,
+              idempotencyKey: idem,
+            },
+          });
+          showToast('Gift bhej diya gaya!');
+          closeSheet();
+          refreshMe();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    });
+  } catch (err) {
+    openSheet('Virtual Gifts', `<p class="muted">${escapeHtml(err.message)}</p>`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Firebase Auth (loaded dynamically ONLY when Web API Key is configured)
+// ---------------------------------------------------------------------------
+async function initFirebaseIfConfigured() {
+  const fb = state.config?.firebase;
+  if (!fb?.apiKey || !fb?.projectId) return;
+  try {
+    const [{ initializeApp }, authMod] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js'),
+    ]);
+    const app = initializeApp(fb);
+    const auth = authMod.getAuth(app);
+    state.firebaseAuth = { auth, ...authMod };
+    authMod.onAuthStateChanged(auth, async (user) => {
+      state.firebaseUser = user;
+      state.idToken = user ? await user.getIdToken() : null;
+      if (user) {
+        await refreshMe();
+      } else {
+        state.me = null;
+      }
+      renderProfile();
+      if (state.tab === 'following') loadFeed();
+    });
+  } catch (err) {
+    console.warn('Firebase Web SDK failed to initialize:', err.message);
+  }
+}
+
+function openAuthSheet() {
+  if (!state.firebaseAuth) {
+    openSheet(
+      'Login / Sign up',
+      `<p class="muted">Firebase Web Auth abhi configure nahi hua hai. Cloud Run env vars mein <code>FIREBASE_WEB_API_KEY</code>, <code>FIREBASE_WEB_AUTH_DOMAIN</code>, aur <code>FIREBASE_WEB_APP_ID</code> set karne ke baad Email login live ho jayega.</p>
+       <p class="muted">Setup guide: <code>docs/DEPLOY-GCP.md</code></p>`,
+    );
+    return;
+  }
+
+  openSheet(
+    'Login / Sign up',
+    `
+      <form id="authForm">
+        <label>Email</label>
+        <input type="email" id="authEmail" required placeholder="you@example.com">
+        <label>Password</label>
+        <input type="password" id="authPassword" required minlength="6" placeholder="Min 6 characters">
+        <div class="btn-row">
+          <button class="primary" type="submit" data-mode="login">Login</button>
+          <button class="secondary" type="submit" data-mode="signup">Create Account</button>
+        </div>
+      </form>
+    `,
+  );
+
+  let mode = 'login';
+  document.querySelectorAll('#authForm [data-mode]').forEach((b) => {
+    b.addEventListener('click', () => { mode = b.dataset.mode; });
+  });
+  document.getElementById('authForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('authEmail').value.trim();
+    const password = document.getElementById('authPassword').value;
+    try {
+      const { auth, signInWithEmailAndPassword, createUserWithEmailAndPassword } = state.firebaseAuth;
+      if (mode === 'signup') {
+        await createUserWithEmailAndPassword(auth, email, password);
+        showToast('Account ban gaya!');
+      } else {
+        await signInWithEmailAndPassword(auth, email, password);
+        showToast('Login successful!');
+      }
+      closeSheet();
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+}
+
+async function refreshMe() {
+  if (!state.idToken || !state.capabilities.databaseConfigured) return;
+  try {
+    state.me = await apiFetch('/api/me');
+    renderProfile();
+  } catch (err) {
+    console.warn('refreshMe failed:', err.message);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Create Video Upload Flow (10–30s validation + GCS V4 signed PUT)
+// ---------------------------------------------------------------------------
+function readVideoDuration(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => {
+      const d = v.duration;
+      URL.revokeObjectURL(url);
+      resolve(d);
+    };
+    v.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Video metadata read nahi ho paya.'));
+    };
+    v.src = url;
+  });
+}
+
+function wireCreateForm() {
+  const form = document.getElementById('uploadForm');
+  if (!form) return;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!requireSignedIn('Video upload')) return;
+    if (!state.capabilities.storageConfigured) {
+      showToast('GCS_VIDEOS_BUCKET configure hone ke baad upload live hoga.');
+      return;
+    }
+
+    const fileInput = document.getElementById('videoFile');
+    const file = fileInput.files?.[0];
+    if (!file) {
+      showToast('Pehle video file select karein.');
+      return;
+    }
+    const statusEl = document.getElementById('uploadStatus');
+    try {
+      statusEl.textContent = 'Duration check ho rahi hai...';
+      const duration = await readVideoDuration(file);
+      if (duration < 10 || duration > 30) {
+        statusEl.textContent = `Duration ${duration.toFixed(1)}s hai — sirf 10–30 seconds allowed hai.`;
+        return;
+      }
+
+      statusEl.textContent = 'Upload URL ban raha hai...';
+      const uploadMeta = await apiFetch('/api/videos/upload-url', {
+        method: 'POST',
+        body: {
+          mimeType: file.type,
+          fileSizeBytes: file.size,
+          durationSeconds: Number(duration.toFixed(2)),
+          caption: document.getElementById('videoCaption').value.trim(),
+          category: document.getElementById('videoCategory').value,
+          isAiGenerated: document.getElementById('videoType').value === 'ai',
+          allowDownload: document.getElementById('allowDownload').checked,
+        },
+      });
+
+      statusEl.textContent = 'Google Cloud Storage pe upload ho raha hai...';
+      const putRes = await fetch(uploadMeta.uploadUrl, {
+        method: 'PUT',
+        headers: uploadMeta.requiredHeaders,
+        body: file,
+      });
+      if (!putRes.ok) throw new Error(`Storage upload failed (${putRes.status})`);
+
+      statusEl.textContent = 'Finalizing...';
+      const done = await apiFetch(`/api/videos/${uploadMeta.videoId}/complete`, { method: 'POST' });
+      statusEl.textContent = done.status === 'published'
+        ? 'Video publish ho gaya!'
+        : 'Video upload ho gaya — moderation review ke liye queued hai.';
+      form.reset();
+      loadFeed();
+    } catch (err) {
+      statusEl.textContent = `Error: ${err.message}`;
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Explore, Inbox & Profile
+// ---------------------------------------------------------------------------
+async function loadExploreResults() {
+  const list = document.getElementById('exploreResults');
+  if (!list) return;
+  if (!state.capabilities.databaseConfigured) {
+    list.innerHTML = '<p class="muted">Search aur category feed Cloud SQL connect hone par live honge.</p>';
+    return;
+  }
+  const q = document.getElementById('searchInput')?.value.trim() || '';
+  try {
+    const params = new URLSearchParams({ tab: 'trending', limit: '20' });
+    if (state.activeCategory && state.activeCategory !== 'all') params.set('category', state.activeCategory);
+    if (q) params.set('q', q);
+    const data = await apiFetch(`/api/feed?${params.toString()}`);
+    if (!data.items.length) {
+      list.innerHTML = '<p class="muted">Koi video nahi mila.</p>';
+      return;
+    }
+    list.innerHTML = data.items.map((v) => `
+      <div class="video-list-item">
+        <div>
+          <b>@${escapeHtml(v.creator.username)}</b>
+          <div class="muted">${escapeHtml(v.caption || 'Untitled video')}</div>
+        </div>
+        <span class="muted">${formatCount(v.totalViews)} views</span>
+      </div>`).join('');
+  } catch (err) {
+    list.innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`;
+  }
+}
+
+async function loadInbox() {
+  const el = document.getElementById('inboxContent');
+  if (!el) return;
+  if (!state.firebaseUser || !state.capabilities.databaseConfigured) {
+    el.innerHTML = '<div class="panel"><p class="muted">Notifications, comments, aur gifts dekhne ke liye login karein (Cloud SQL + Firebase Auth setup ke baad).</p></div>';
+    return;
+  }
+  el.innerHTML = '<div class="panel"><p class="muted">Loading inbox...</p></div>';
+  try {
+    const data = await apiFetch('/api/inbox');
+    const sections = [];
+    if (data.gifts.length) {
+      sections.push(`<div class="panel"><h3>Gifts Received</h3>${data.gifts.map((g) => `<div class="comment-item"><b>@${escapeHtml(g.sender_username)}</b><p>${g.quantity}x ${escapeHtml(g.gift_name)} (${g.coins_spent} coins)</p></div>`).join('')}</div>`);
+    }
+    if (data.comments.length) {
+      sections.push(`<div class="panel"><h3>Recent Comments</h3>${data.comments.map((c) => `<div class="comment-item"><b>@${escapeHtml(c.commenter_username)}</b><p>${escapeHtml(c.body)}</p></div>`).join('')}</div>`);
+    }
+    if (data.deletions.length) {
+      sections.push(`<div class="panel"><h3>Deletion History</h3>${data.deletions.map((d) => `<div class="comment-item"><b>${escapeHtml(d.deletion_type)}</b><p>${escapeHtml(d.reason || 'removed')} • ${d.views_at_deletion} views (${d.views_count_for_metrics ? 'counted' : 'excluded'})</p></div>`).join('')}</div>`);
+    }
+    el.innerHTML = sections.length ? sections.join('') : '<div class="panel"><p class="muted">Abhi koi notification nahi hai.</p></div>';
+  } catch (err) {
+    el.innerHTML = `<div class="panel"><p class="muted">${escapeHtml(err.message)}</p></div>`;
+  }
+}
+
+function pct(val, target) {
+  return Math.min(100, Math.round(((Number(val) || 0) / target) * 100));
+}
+
+function renderProfile() {
+  const el = document.getElementById('profileContent');
+  if (!el) return;
+  if (!state.me) {
+    const setupMsg = state.capabilities.databaseConfigured && state.capabilities.firebaseAuthConfigured
+      ? 'Login ya Sign up karke apna profile aur Creator Dashboard access karein.'
+      : 'Backend status: Cloud SQL / Firebase Auth env vars abhi configure hone baki hain.';
+    el.innerHTML = `
+      <div class="panel">
+        <b>VTube Member</b>
+        <p class="muted">${setupMsg}</p>
+        <button class="primary" type="button" id="openAuthBtn">Login / Sign up</button>
+      </div>
+      <div class="panel">
+        <h3>Creator Dashboard (Rolling 30 Days)</h3>
+        <div class="metric-grid">
+          <div class="metric"><b>0</b>Followers</div>
+          <div class="metric"><b>0</b>Monthly Views</div>
+          <div class="metric"><b>0</b>Lifetime Views</div>
+          <div class="metric"><b>0 h</b>Watch Time</div>
+        </div>
+        <p class="muted" style="margin-top:10px">Eligibility: 1,000 followers • 500,000 valid views • 1,000 watch hours (rolling 30d).</p>
+      </div>`;
+    document.getElementById('openAuthBtn')?.addEventListener('click', openAuthSheet);
+    return;
+  }
+
+  const { profile, wallet, dashboard, deletionHistory } = state.me;
+  const elig = dashboard.eligibility;
+  el.innerHTML = `
+    <div class="panel">
+      <b>${escapeHtml(profile.displayName)}</b> <span class="muted">@${escapeHtml(profile.username)}</span>
+      <p class="muted">${escapeHtml(profile.bio || 'No bio yet')}</p>
+      <div class="metric-grid" style="margin-top:8px">
+        <div class="metric"><b>${wallet.coins}</b>Virtual Coins</div>
+        <div class="metric"><b>${escapeHtml(profile.creatorStatus)}</b>Creator Status</div>
+      </div>
+      <div class="btn-row">
+        <button class="secondary" type="button" id="editProfileBtn">Edit Profile</button>
+        <button class="secondary" type="button" id="signOutBtn">Logout</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Creator Dashboard (Rolling 30 Days)</h3>
+      <div class="metric-grid">
+        <div class="metric"><b>${formatCount(dashboard.followers)}</b>Followers</div>
+        <div class="metric"><b>${formatCount(dashboard.monthlyViews)}</b>Monthly Views</div>
+        <div class="metric"><b>${formatCount(dashboard.lifetimeViews)}</b>Lifetime Views</div>
+        <div class="metric"><b>${dashboard.watchHours30d} h</b>Watch Time</div>
+      </div>
+      <div style="margin-top:12px" class="muted">
+        Followers (${dashboard.followers} / 1,000)
+        <div class="progress-track"><div class="progress-fill" style="width:${pct(dashboard.followers, 1000)}%"></div></div>
+        Valid Views (${dashboard.monthlyViews} / 500,000)
+        <div class="progress-track"><div class="progress-fill" style="width:${pct(dashboard.monthlyViews, 500000)}%"></div></div>
+        Watch Hours (${dashboard.watchHours30d} / 1,000 h)
+        <div class="progress-track"><div class="progress-fill" style="width:${pct(dashboard.watchHours30d, 1000)}%"></div></div>
+      </div>
+      ${elig.eligible ? '<button class="primary" type="button" id="applyCreatorBtn">Apply for Creator Verification</button>' : '<p class="muted">Monetization automatically enable nahi hota — eligibility ke baad ID verification + admin approval zaroori hai.</p>'}
+    </div>
+    <div class="panel">
+      <h3>Deletion History</h3>
+      ${deletionHistory.length
+        ? deletionHistory.map((d) => `<div class="comment-item"><b>${escapeHtml(d.deletion_type)}</b><p>${escapeHtml(d.reason || 'removed')} • ${d.views_at_deletion} views (${d.views_count_for_metrics ? 'counted' : 'excluded'})</p></div>`).join('')
+        : '<p class="muted">Koi deleted video nahi hai.</p>'}
+    </div>`;
+
+  document.getElementById('signOutBtn')?.addEventListener('click', () => {
+    state.firebaseAuth?.signOut(state.firebaseAuth.auth);
+  });
+  document.getElementById('editProfileBtn')?.addEventListener('click', () => {
+    openSheet(
+      'Edit Profile',
+      `<form id="editProfileForm">
+         <label>Display Name</label>
+         <input type="text" id="epName" value="${escapeHtml(profile.displayName)}" maxlength="80" required>
+         <label>Username</label>
+         <input type="text" id="epUser" value="${escapeHtml(profile.username)}" maxlength="24" required>
+         <label>Bio</label>
+         <textarea id="epBio" maxlength="500">${escapeHtml(profile.bio || '')}</textarea>
+         <button class="primary" type="submit">Save Changes</button>
+       </form>`,
+    );
+    document.getElementById('editProfileForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch('/api/me', {
+          method: 'PATCH',
+          body: {
+            displayName: document.getElementById('epName').value,
+            username: document.getElementById('epUser').value,
+            bio: document.getElementById('epBio').value,
+          },
+        });
+        showToast('Profile update ho gaya');
+        closeSheet();
+        refreshMe();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  });
+  document.getElementById('applyCreatorBtn')?.addEventListener('click', async () => {
+    try {
+      await apiFetch('/api/creator/apply', { method: 'POST' });
+      showToast('Creator application submit ho gayi!');
+      refreshMe();
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// PWA Install Banner
+// ---------------------------------------------------------------------------
+function isInstalled() {
+  return window.matchMedia('(display-mode: standalone)').matches
+    || window.matchMedia('(display-mode: fullscreen)').matches
+    || window.navigator.standalone === true;
+}
+
+function wirePwaInstall() {
+  const banner = document.getElementById('installBanner');
+  if (isInstalled()) banner.classList.remove('show');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    state.deferredPrompt = e;
+    if (!isInstalled()) banner.classList.add('show');
+  });
+  document.getElementById('installBtn').addEventListener('click', async () => {
+    if (state.deferredPrompt) {
+      state.deferredPrompt.prompt();
+      await state.deferredPrompt.userChoice;
+      state.deferredPrompt = null;
+      banner.classList.remove('show');
+    } else {
+      showToast('Chrome menu ⋮ mein "Install app" chunein.');
+    }
+  });
+  window.addEventListener('appinstalled', () => {
+    banner.classList.remove('show');
+    state.deferredPrompt = null;
+    showToast('VTube install ho gaya!');
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (isInstalled()) banner.classList.remove('show');
+  });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+async function boot() {
+  document.querySelectorAll('.bottom-nav button').forEach((b) => {
+    b.addEventListener('click', () => showPage(b.dataset.page));
+  });
+  document.querySelectorAll('.tab').forEach((t) => {
+    t.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach((x) => x.classList.remove('active'));
+      t.classList.add('active');
+      state.tab = t.dataset.tab;
+      loadFeed();
+    });
+  });
+  document.getElementById('notifBtn')?.addEventListener('click', () => showPage('inbox'));
+  document.getElementById('searchBtn')?.addEventListener('click', () => showPage('explore'));
+  document.getElementById('sheetClose')?.addEventListener('click', closeSheet);
+  document.getElementById('sheetBackdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'sheetBackdrop') closeSheet();
+  });
+
+  document.querySelectorAll('.explore-card').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.explore-card').forEach((c) => c.classList.remove('active'));
+      btn.classList.add('active');
+      state.activeCategory = btn.dataset.category;
+      loadExploreResults();
+    });
+  });
+  document.getElementById('searchForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    loadExploreResults();
+  });
+
+  wireCreateForm();
+  wirePwaInstall();
+
+  try {
+    const [health, cfg] = await Promise.all([
+      apiFetch('/api/health').catch(() => null),
+      apiFetch('/api/config').catch(() => null),
+    ]);
+    if (health?.capabilities) state.capabilities = health.capabilities;
+    if (cfg) state.config = cfg;
+  } catch {
+    // Graceful preview fallback
+  }
+
+  await initFirebaseIfConfigured();
+  await loadFeed();
+  renderProfile();
+}
+
+boot();

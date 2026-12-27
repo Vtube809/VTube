@@ -7,96 +7,132 @@
 <meta name="description" content="VTube — Watch, Create, Share">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="vtube-icon-192.png">
+<link rel="stylesheet" href="app.css">
 <title>VTube — Watch • Create • Share</title>
-<style>
-:root{--deep:#19002f;--purple:#7900ed;--pink:#ed22b8;--gold:#ffd45a;--white:#fff}
-*{box-sizing:border-box}
-body{margin:0;background:var(--deep);color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-button{font:inherit;border:0;cursor:pointer}
-header{height:66px;position:sticky;top:0;z-index:8;background:#21003f;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #51206d}
-.brand{display:flex;align-items:center;font-size:27px;font-weight:900;letter-spacing:-1px}.brand-logo{display:block;width:148px;height:52px;object-fit:contain;object-position:left center}
-.head-actions{display:flex;gap:16px;align-items:center}.head-actions button{background:none;color:white;font-size:27px;padding:4px}
-main{max-width:760px;margin:auto;padding-bottom:78px}
-.tabs{display:flex;gap:5px;background:transparent;padding:8px 8px;overflow:auto;white-space:nowrap;position:sticky;top:66px;z-index:6}
-.tab{background:transparent;color:#ffffffd9;font-weight:800;padding:10px 12px;border-radius:24px;flex:1;text-shadow:0 1px 4px #000}
-.tab.active{background:#ffffff24;color:#fff;box-shadow:inset 0 -2px 0 #fff}
-.feed{position:relative;height:calc(100dvh - 214px);min-height:560px;max-height:850px;margin:0;background:#23003e;overflow:hidden}
-.creator-visual{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 28%,#a64ce8 0,#5c168e 38%,#260044 74%,#120020 100%);display:flex;justify-content:center;align-items:flex-end}
-.portrait{position:absolute;bottom:-3%;height:84%;width:78%;border-radius:48% 48% 0 0;background:linear-gradient(145deg,#f4d0ff 0%,#b46bd6 22%,#67228e 60%,#290047 100%);opacity:.22;filter:blur(2px)}
-.stage{position:absolute;inset:0;background:linear-gradient(180deg,#16002000 43%,#10001fe8 100%)}
-.play{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:66px;height:66px;border-radius:50%;background:#ffffff24;color:white;font-size:32px;display:grid;place-items:center}
-.actions{position:absolute;right:12px;bottom:105px;display:flex;flex-direction:column;gap:8px;align-items:center;z-index:2}
-.action{display:flex;flex-direction:column;align-items:center;gap:3px;color:white;font-weight:800;font-size:12px;text-shadow:0 1px 4px #000}
-.action button{width:48px;height:42px;border-radius:0;background:transparent;color:#fff;font-size:29px;padding:0;text-shadow:0 1px 5px #000}
-.action small{font-size:12px}
-.creator-avatar{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#f8d3ff,#9c48e4);border:2px solid white;display:grid;place-items:center;color:#541078;font-size:22px}
-.plus{color:#fff;background:#ed22b8;border:2px solid #fff;border-radius:50%;width:24px;height:24px;text-align:center;line-height:20px;margin-top:-13px}
-.video-meta{position:absolute;left:15px;right:82px;bottom:18px;text-shadow:0 1px 4px #000;z-index:2}
-.creator-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#f8d3ff,#9c48e4);border:2px solid white;display:grid;place-items:center;color:#541078}
-.handle{font-weight:850}.verified{color:#58c5ff}
-.follow{background:linear-gradient(100deg,#e817b9,#7900ed);color:#fff;padding:7px 15px;border-radius:22px;font-weight:850}
-.video-meta p{margin:9px 0 5px;font-weight:650;line-height:1.5}.tags{font-size:12px;color:#e7d7f2}
-.bottom-nav{position:fixed;z-index:9;bottom:0;left:0;right:0;height:68px;padding-bottom:env(safe-area-inset-bottom);background:#18002ff5;border-top:1px solid #5e2383;display:flex;justify-content:space-around;align-items:center}
-.bottom-nav button{background:none;color:#cdbbdc;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;min-width:54px}
-.bottom-nav .ico{font-size:23px;line-height:25px}.bottom-nav button.active{color:#d84aff}
-.create-ico{background:#fff;color:#6d00c9;border-radius:9px;width:32px;height:29px;display:grid;place-items:center;font-size:25px;font-weight:900}
-.page{display:none;padding:18px}.page.active{display:block}
-.panel{background:#2b1045;border:1px solid #75469a;border-radius:16px;padding:16px;margin:12px 0}
-.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#1d0631;border-radius:12px;padding:13px}.metric b{display:block;color:var(--gold);font-size:22px}
-input,select{width:100%;padding:12px;border-radius:9px;border:1px solid #8054a0;background:#1b052d;color:#fff;margin:7px 0 13px}
-.primary{background:linear-gradient(100deg,#e817b9,#7900ed);color:white;padding:11px 16px;border-radius:11px;font-weight:800}
-.muted{color:#cbb7dc;font-size:13px}.explore-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.explore-grid div{padding:25px 12px;border-radius:13px;background:linear-gradient(135deg,#4b176e,#21003c);font-weight:800}
-.install-banner{display:none;position:fixed;z-index:10;left:12px;right:12px;bottom:82px;padding:11px 13px;border:1px solid #bd7bff;border-radius:15px;background:linear-gradient(100deg,#4b087f,#8b19e9);align-items:center;justify-content:space-between;box-shadow:0 8px 30px #0008}
-.install-banner.show{display:flex}.install-banner small{display:block;color:#eadbff}
-.install-banner button{background:#fff;color:#5b0a9c;font-weight:850;border-radius:10px;padding:9px 15px}
-.toast{position:fixed;left:16px;right:16px;bottom:90px;background:#fff;color:#28113b;border-radius:12px;padding:13px 15px;z-index:20;display:none;box-shadow:0 5px 24px #0007}
-@media(min-width:700px){.feed{border-radius:0 0 16px 16px}.tabs{justify-content:center}.tab{flex:0 1 auto;min-width:120px}}
-</style>
 </head>
 <body>
-<header><div class="brand"><img src="vtube-master-logo.png" alt="VTube" class="brand-logo"></div><div class="head-actions"><button aria-label="Notifications" onclick="showToast('Notifications जल्द उपलब्ध होंगे')">♧</button><button aria-label="Search" onclick="showPage('explore')">⌕</button></div></header>
+<header class="top-header" id="topHeader">
+  <a class="brand" href="#home" aria-label="VTube Home"><img src="vtube-master-logo.png" alt="VTube" class="brand-logo"></a>
+  <div class="tabs" role="tablist" aria-label="Feed Tabs">
+    <button class="tab active" type="button" data-tab="foryou">For You</button>
+    <button class="tab" type="button" data-tab="following">Following</button>
+    <button class="tab" type="button" data-tab="trending">Trending</button>
+    <button class="tab" type="button" data-tab="live">Live</button>
+  </div>
+  <div class="head-actions">
+    <button class="icon-btn" id="notifBtn" type="button" aria-label="Notifications">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+    </button>
+    <button class="icon-btn" id="searchBtn" type="button" aria-label="Search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    </button>
+  </div>
+</header>
+
 <main>
-<section id="home" class="page active">
-<div class="tabs"><button class="tab active">For You</button><button class="tab">Following</button><button class="tab">Trending</button><button class="tab">Live</button></div>
-<div class="feed">
-<div class="creator-visual"><div class="portrait"></div></div><div class="stage"></div><button class="play" aria-label="Play">▶</button>
-<div class="actions">
-<div class="action"><div class="creator-avatar">☺</div><div class="plus">+</div></div>
-<div class="action"><button onclick="like(this)">♡</button><small id="likes">52.4K</small></div>
-<div class="action"><button onclick="showToast('Comments सुविधा अगले चरण में जुड़ेगी')">●●</button><small>1,240</small></div>
-<div class="action"><button aria-label="Save" onclick="showToast('Saved videos सुविधा login जुड़ने पर चालू होगी')">▢</button><small>Save</small></div>
-<div class="action"><button onclick="shareVideo()">➦</button><small>2,830</small></div>
-<div class="action"><button onclick="showToast('Gifts सुविधा अगले चरण में जुड़ेगी')">🎁</button><small>Gift</small></div>
-</div>
-<div class="video-meta"><div class="creator-line"><div class="avatar">☺</div><span class="handle">@GyanPatiOfficial</span><span class="verified">●</span><button class="follow" onclick="showToast('Follow सुविधा login जुड़ने पर चालू होगी')">Follow</button></div><p>आज का ज्ञान प्रश्न!<br>क्या आप सही जवाब दे पाएंगे?...</p><div class="tags">#VTube #ShortVideo</div></div>
-</div>
-</section>
-<section id="explore" class="page"><h2>Explore</h2><div class="explore-grid"><div>😂 Comedy</div><div>🎬 Entertainment</div><div>🧠 Knowledge</div><div>🎨 Animation</div></div></section>
-<section id="create" class="page"><h2>Create Video</h2><div class="panel"><p>अपना 10–30 सेकंड का वीडियो तैयार करें।</p><label>वीडियो का नाम</label><input placeholder="वीडियो का नाम लिखें"><label>वीडियो प्रकार</label><select><option>Original</option><option>AI Generated</option></select><button class="primary" onclick="showToast('वीडियो अपलोड सुविधा backend जुड़ने के बाद चालू होगी')">＋ वीडियो चुनें</button><p class="muted">AI वीडियो पर AI Label दिखाया जाएगा।</p></div></section>
-<section id="inbox" class="page"><h2>Inbox</h2><div class="panel">आपकी notifications और messages यहाँ दिखाई देंगे।<p class="muted">Inbox सुविधा अगले चरण में जुड़ेगी।</p></div></section>
-<section id="profile" class="page"><h2>Profile</h2><div class="panel"><b>VTube Member</b><p class="muted">लॉगिन और प्रोफाइल backend जुड़ने के बाद उपलब्ध होंगे।</p><button class="primary" onclick="showToast('Login सुविधा अगले चरण में जुड़ेगी')">Login / Sign up</button></div><div class="panel"><h3>Creator Dashboard</h3><div class="metric-grid"><div class="metric"><b>0</b>Followers</div><div class="metric"><b>0</b>Monthly Views</div><div class="metric"><b>0</b>Lifetime Views</div><div class="metric"><b>0 h</b>Watch Time</div></div></div></section>
+  <section id="home" class="page active">
+    <div class="feed-scroller" id="feedScroller" aria-live="polite"></div>
+  </section>
+
+  <section id="explore" class="page page-pad">
+    <h2>Explore Videos</h2>
+    <form id="searchForm" style="display:flex;gap:8px;align-items:center">
+      <input type="search" id="searchInput" placeholder="Search creator or caption..." style="margin:0">
+      <button class="primary" type="submit">Go</button>
+    </form>
+    <div class="explore-grid">
+      <button class="explore-card active" type="button" data-category="all">🔥 All</button>
+      <button class="explore-card" type="button" data-category="comedy">😂 Comedy</button>
+      <button class="explore-card" type="button" data-category="entertainment">🎬 Entertainment</button>
+      <button class="explore-card" type="button" data-category="knowledge">🧠 Knowledge</button>
+      <button class="explore-card" type="button" data-category="animation">🎨 Animation</button>
+    </div>
+    <div class="panel">
+      <h3>Results</h3>
+      <div id="exploreResults"><p class="muted">Loading...</p></div>
+    </div>
+  </section>
+
+  <section id="create" class="page page-pad">
+    <h2>Create Video</h2>
+    <form class="panel" id="uploadForm">
+      <p class="muted">10–30 second video upload karein (daily cap: 3 videos/user, max 50 MB).</p>
+      <label for="videoFile">Video file (MP4, WebM, MOV)</label>
+      <input id="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime" required>
+      <label for="videoCaption">Caption</label>
+      <input id="videoCaption" type="text" maxlength="1000" placeholder="Video ke baare mein likhein #VTube">
+      <label for="videoCategory">Category</label>
+      <select id="videoCategory">
+        <option value="entertainment">Entertainment</option>
+        <option value="comedy">Comedy</option>
+        <option value="knowledge">Knowledge</option>
+        <option value="animation">Animation</option>
+      </select>
+      <label for="videoType">Content Type</label>
+      <select id="videoType">
+        <option value="original">Original</option>
+        <option value="ai">AI Generated (AI Label dikhaya jayega)</option>
+      </select>
+      <label class="checkbox-row">
+        <input type="checkbox" id="allowDownload">
+        <span>Viewers ko video download allow karein</span>
+      </label>
+      <button class="primary" type="submit" style="width:100%;margin-top:8px">＋ Upload to VTube</button>
+      <div id="uploadStatus" class="upload-progress"></div>
+    </form>
+  </section>
+
+  <section id="inbox" class="page page-pad">
+    <h2>Inbox</h2>
+    <div id="inboxContent"></div>
+  </section>
+
+  <section id="profile" class="page page-pad">
+    <h2>Profile</h2>
+    <div id="profileContent"></div>
+  </section>
 </main>
-<div class="install-banner" id="installBanner"><div><b>📲 Install VTube</b><small>मोबाइल में ऐप की तरह इस्तेमाल करें</small></div><button id="installBtn">Install</button></div>
+
+<div class="install-banner" id="installBanner">
+  <div><b>📲 Install VTube</b><small>Mobile mein app ki tarah use karein</small></div>
+  <button id="installBtn" type="button">Install</button>
+</div>
+
+<div class="sheet-backdrop" id="sheetBackdrop" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h3 id="sheetTitle">VTube</h3>
+      <button class="sheet-close" id="sheetClose" type="button" aria-label="Close">×</button>
+    </div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
-<nav class="bottom-nav"><button class="active" data-page="home"><span class="ico">⌂</span>Home</button><button data-page="explore"><span class="ico">▣</span>Videos</button><button data-page="create"><span class="create-ico">＋</span>Create</button><button data-page="inbox"><span class="ico">♧</span>Inbox</button><button data-page="profile"><span class="ico">♙</span>Profile</button></nav>
-<script>
-let deferredPrompt=null;
-const pages=[...document.querySelectorAll('.page')];
-function showPage(id){pages.forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));window.scrollTo(0,0)}
-document.querySelectorAll('.bottom-nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));b.classList.add('active')}));
-function like(b){b.textContent=b.textContent==='♡'?'♥':'♡';b.style.color=b.textContent==='♥'?'#ff4f9b':'white'}
-function shareVideo(){if(navigator.share){navigator.share({title:'VTube',text:'VTube पर वीडियो देखें',url:location.href}).catch(()=>{})}else{showToast('ब्राउज़र के Share विकल्प का उपयोग करें')}}
-function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.style.display='none',3500)}
-const installBanner=document.getElementById('installBanner');
-function isInstalled(){return window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.navigator.standalone===true}
-if(isInstalled()){installBanner.classList.remove('show')}
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(!isInstalled())installBanner.classList.add('show')});
-document.getElementById('installBtn').addEventListener('click',async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;document.getElementById('installBanner').classList.remove('show')}else{showToast('अगर Install Prompt नहीं खुलता, Chrome ⋮ में “Install app” चुनें।')}});
-window.addEventListener('appinstalled',()=>{installBanner.classList.remove('show');deferredPrompt=null;showToast('VTube इंस्टॉल हो गया!')});
-document.addEventListener('visibilitychange',()=>{if(isInstalled())installBanner.classList.remove('show')});
-if('serviceWorker'in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('./sw.js').catch(()=>{})}
-</script>
-</body></html>
+
+<nav class="bottom-nav" aria-label="Primary Navigation">
+  <button class="active" type="button" data-page="home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+    <span>Home</span>
+  </button>
+  <button type="button" data-page="explore">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>
+    <span>Videos</span>
+  </button>
+  <button type="button" data-page="create">
+    <span class="create-ico">＋</span>
+    <span>Create</span>
+  </button>
+  <button type="button" data-page="inbox">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16v12H4z"/><path d="M4 13h4l2 2h4l2-2h4"/></svg>
+    <span>Inbox</span>
+  </button>
+  <button type="button" data-page="profile">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+    <span>Profile</span>
+  </button>
+</nav>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

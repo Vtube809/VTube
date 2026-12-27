@@ -1,0 +1,47 @@
+# Cloud Build pipeline: builds image, pushes to Artifact Registry, deploys to Cloud Run.
+substitutions:
+  _REGION: asia-south1
+  _REPO: vtube
+  _SERVICE: vtube-app
+  _CLOUDSQL_INSTANCE: vtube-pg
+  _VIDEOS_BUCKET: ''
+  _AVATARS_BUCKET: ''
+
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}'
+      - '-t'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:latest'
+      - '.'
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '--all-tags'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}'
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - '${_SERVICE}'
+      - '--image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}'
+      - '--region=${_REGION}'
+      - '--platform=managed'
+      - '--allow-unauthenticated'
+      - '--min-instances=0'
+      - '--max-instances=5'
+      - '--memory=512Mi'
+      - '--cpu=1'
+      - '--port=8080'
+      - '--add-cloudsql-instances=${PROJECT_ID}:${_REGION}:${_CLOUDSQL_INSTANCE}'
+      - '--set-env-vars=NODE_ENV=production,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},FIREBASE_PROJECT_ID=${PROJECT_ID},GCS_VIDEOS_BUCKET=${_VIDEOS_BUCKET},GCS_AVATARS_BUCKET=${_AVATARS_BUCKET},DAILY_UPLOAD_LIMIT=3,MAX_UPLOAD_BYTES=52428800,AUTO_PUBLISH_UPLOADS=false'
+      - '--set-secrets=DATABASE_URL=vtube-database-url:latest,INTERNAL_CRON_SECRET=vtube-cron-secret:latest'
+
+images:
+  - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}'
+  - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:latest'

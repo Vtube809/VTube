@@ -1,0 +1,8 @@
+[
+  {
+    "origin": ["https://*.run.app", "http://localhost:8080"],
+    "method": ["GET", "PUT", "HEAD", "OPTIONS"],
+    "responseHeader": ["Content-Type", "x-goog-content-length-range", "Content-Range"],
+    "maxAgeSeconds": 3600
+  }
+]
