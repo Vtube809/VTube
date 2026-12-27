@@ -385,11 +385,24 @@ async function loadFeed() {
         userId: currentUserId(),
         limit: 15,
       });
-      state.feedItems = data.items || [];
+      const liveItems = data.items || [];
+      if (!liveItems.length && (state.tab === 'foryou' || state.tab === 'trending')) {
+        state.feedItems = state.tab === 'trending'
+          ? [...DEMO_CARDS].sort((a, b) => b.totalViews - a.totalViews)
+          : [...DEMO_CARDS];
+        renderFeedCards(state.feedItems);
+        return;
+      }
+      state.feedItems = liveItems;
       renderFeedCards(state.feedItems);
     } catch (err) {
-      showToast(`Feed load error: ${err.message}`);
-      renderFeedCards([], { statusNote: err.message });
+      console.warn('Supabase feed fallback to demo:', err.message);
+      state.feedItems = state.tab === 'trending'
+        ? [...DEMO_CARDS].sort((a, b) => b.totalViews - a.totalViews)
+        : state.tab === 'following'
+          ? DEMO_CARDS.filter((c) => c.followingCreator)
+          : [...DEMO_CARDS];
+      renderFeedCards(state.feedItems);
     }
     return;
   }
