@@ -779,17 +779,36 @@ function readVideoDuration(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const v = document.createElement('video');
+    let settled = false;
+    const finish = (fn, val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      v.removeAttribute('src');
+      try { v.load(); } catch {}
+      URL.revokeObjectURL(url);
+      fn(val);
+    };
+    const timer = setTimeout(() => {
+      finish(reject, new Error('Video metadata timeout — dusra standard MP4 (H.264) try karein.'));
+    }, 8000);
     v.preload = 'metadata';
+    v.muted = true;
+    v.playsInline = true;
+    v.setAttribute('playsinline', '');
     v.onloadedmetadata = () => {
       const d = v.duration;
-      URL.revokeObjectURL(url);
-      resolve(d);
+      if (!Number.isFinite(d) || d <= 0) {
+        finish(reject, new Error('Video duration read nahi ho payi — dusra MP4 try karein.'));
+        return;
+      }
+      finish(resolve, d);
     };
     v.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('Video metadata read nahi ho paya.'));
+      finish(reject, new Error('Browser is video format/codec ko read nahi kar paya — dusra standard H.264 MP4 try karein.'));
     };
     v.src = url;
+    v.load();
   });
 }
 
