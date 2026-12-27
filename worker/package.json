@@ -1,0 +1,14 @@
+{
+  "name": "vtube-ffmpeg-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Server-side FFmpeg worker that transcodes raw VTube uploads (HEVC/MOV/MP4) to universal H.264/AAC MP4 + thumbnail",
+  "scripts": {
+    "start": "node transcode.js",
+    "check": "node --check transcode.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1"
+  }
+}
