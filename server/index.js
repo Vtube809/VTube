@@ -1270,6 +1270,7 @@ const STATIC_FILES = new Map([
   ['/app.js', { file: 'app.js', cache: 'no-cache', type: 'application/javascript' }],
   ['/sw.js', { file: 'sw.js', cache: 'no-cache' }],
   ['/manifest.webmanifest', { file: 'manifest.webmanifest', cache: 'no-cache', type: 'application/manifest+json' }],
+  ['/vtube-logo-transparent.png', { file: 'vtube-logo-transparent.png', cache: 'public, max-age=86400' }],
   ['/vtube-master-logo.png', { file: 'vtube-master-logo.png', cache: 'public, max-age=86400' }],
   ['/vtube-icon-192.png', { file: 'vtube-icon-192.png', cache: 'public, max-age=86400' }],
   ['/vtube-icon-512.png', { file: 'vtube-icon-512.png', cache: 'public, max-age=86400' }],

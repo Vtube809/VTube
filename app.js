@@ -34,26 +34,104 @@ const ICON = {
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
 };
 
-const PREVIEW_CARD = {
-  id: 'preview-demo',
-  isPreview: true,
-  creatorId: null,
-  creator: { username: 'GyanPatiOfficial', displayName: 'GyanPati', isVerifiedCreator: true },
-  caption: 'आज का ज्ञान प्रश्न! क्या आप सही जवाब दे पाएंगे? #VTube #ShortVideo',
-  category: 'knowledge',
-  durationSeconds: 20,
-  isAiGenerated: false,
-  aiLabel: null,
-  allowComments: true,
-  allowDownload: false,
-  totalViews: 0,
-  likeCount: 0,
-  commentCount: 0,
-  likedByMe: false,
-  savedByMe: false,
-  followingCreator: false,
-  playbackUrl: null,
-};
+const DEMO_CARDS = [
+  {
+    id: 'demo-gyan',
+    isPreview: true,
+    creatorId: null,
+    creator: { username: 'GyanPatiOfficial', displayName: 'GyanPati', isVerifiedCreator: true },
+    theme: 'theme-purple',
+    emoji: '🧠',
+    headline: 'Aaj ka Gyan Prashna!',
+    subtext: 'Bharat ka pehla satellite kaunsa tha? Comment mein batayein 👇',
+    caption: 'आज का ज्ञान प्रश्न! क्या आप सही जवाब दे पाएंगे? #VTube #Knowledge',
+    category: 'knowledge',
+    durationSeconds: 20,
+    isAiGenerated: false,
+    aiLabel: null,
+    allowComments: true,
+    allowDownload: false,
+    totalViews: 52400,
+    likeCount: 4820,
+    commentCount: 312,
+    likedByMe: false,
+    savedByMe: false,
+    followingCreator: false,
+    playbackUrl: null,
+  },
+  {
+    id: 'demo-comedy',
+    isPreview: true,
+    creatorId: null,
+    creator: { username: 'DesiMasti', displayName: 'DesiMasti', isVerifiedCreator: true },
+    theme: 'theme-pink',
+    emoji: '😂',
+    headline: 'Monday Morning Alarm vs Me',
+    subtext: '5 minute aur sone ke chakkar mein sidha 10 baj gaye!',
+    caption: 'Har student aur office wale ki kahani 😅 #Comedy #VTubeShorts',
+    category: 'comedy',
+    durationSeconds: 15,
+    isAiGenerated: false,
+    aiLabel: null,
+    allowComments: true,
+    allowDownload: false,
+    totalViews: 128900,
+    likeCount: 14200,
+    commentCount: 640,
+    likedByMe: false,
+    savedByMe: false,
+    followingCreator: false,
+    playbackUrl: null,
+  },
+  {
+    id: 'demo-ai',
+    isPreview: true,
+    creatorId: null,
+    creator: { username: 'NeonStudioAI', displayName: 'NeonStudioAI', isVerifiedCreator: false },
+    theme: 'theme-blue',
+    emoji: '🎨',
+    headline: 'Future Mumbai in 2099',
+    subtext: 'Neon skyline concept — transparent AI label enabled',
+    caption: 'AI se banaya gaya 2099 ka Mumbai! Kaisa laga? #AIArt #VTube',
+    category: 'animation',
+    durationSeconds: 24,
+    isAiGenerated: true,
+    aiLabel: 'AI Generated',
+    allowComments: true,
+    allowDownload: false,
+    totalViews: 84300,
+    likeCount: 9150,
+    commentCount: 428,
+    likedByMe: false,
+    savedByMe: false,
+    followingCreator: false,
+    playbackUrl: null,
+  },
+  {
+    id: 'demo-music',
+    isPreview: true,
+    creatorId: null,
+    creator: { username: 'RhythmVibes', displayName: 'RhythmVibes', isVerifiedCreator: true },
+    theme: 'theme-gold',
+    emoji: '🎬',
+    headline: '30 Sec Creator Challenge',
+    subtext: 'Apna 10–30 sec video Create tab se upload karne ke liye ready!',
+    caption: 'Watch • Create • Share — Swipe up for more shorts ✨ #VTube',
+    category: 'entertainment',
+    durationSeconds: 30,
+    isAiGenerated: false,
+    aiLabel: null,
+    allowComments: true,
+    allowDownload: false,
+    totalViews: 39100,
+    likeCount: 3420,
+    commentCount: 195,
+    likedByMe: false,
+    savedByMe: false,
+    followingCreator: false,
+    playbackUrl: null,
+  },
+];
 
 function escapeHtml(text) {
   return String(text ?? '')
@@ -161,14 +239,23 @@ function renderFeedCards(items, { statusNote = null } = {}) {
     const chipHtml = statusNote ? `<div class="status-chip">${escapeHtml(statusNote)}</div>` : '';
     const mediaHtml = v.playbackUrl
       ? `<video src="${escapeHtml(v.playbackUrl)}" playsinline loop muted preload="metadata" data-video-id="${escapeHtml(v.id)}"></video>`
-      : `<div class="creator-visual"><div class="portrait"></div></div>`;
+      : `<div class="creator-visual ${escapeHtml(v.theme || 'theme-purple')}">
+           <div class="reel-orb a"></div>
+           <div class="reel-orb b"></div>
+           <div class="reel-centerpiece">
+             <div class="reel-emoji">${escapeHtml(v.emoji || '🎬')}</div>
+             <div class="reel-headline">${escapeHtml(v.headline || v.creator?.displayName || 'VTube Short')}</div>
+             <div class="reel-sub">${escapeHtml(v.subtext || v.caption || '')}</div>
+           </div>
+         </div>
+         <div class="demo-progress"><span style="animation-duration:${Math.max(10, Math.round(v.durationSeconds || 18))}s"></span></div>`;
 
     return `
       <article class="feed-card" data-id="${escapeHtml(v.id)}">
         ${chipHtml}
         ${mediaHtml}
         <div class="stage"></div>
-        <button class="play-btn ${v.playbackUrl ? '' : 'hidden'}" type="button" aria-label="Play / Pause" data-action="play">${ICON.play}</button>
+        <button class="play-btn hidden" type="button" aria-label="Play / Pause" data-action="play">${ICON.play}</button>
 
         <div class="actions">
           <div class="avatar-wrap">
@@ -177,11 +264,11 @@ function renderFeedCards(items, { statusNote = null } = {}) {
           </div>
           <div class="action">
             <button class="action-btn ${v.likedByMe ? 'liked' : ''}" type="button" aria-label="Like" data-action="like">${v.likedByMe ? ICON.heartFill : ICON.heart}</button>
-            <small data-role="like-count">${v.isPreview ? '—' : formatCount(v.likeCount)}</small>
+            <small data-role="like-count">${formatCount(v.likeCount)}</small>
           </div>
           <div class="action">
             <button class="action-btn" type="button" aria-label="Comments" data-action="comment">${ICON.comment}</button>
-            <small>${v.isPreview ? '—' : formatCount(v.commentCount)}</small>
+            <small>${formatCount(v.commentCount)}</small>
           </div>
           <div class="action">
             <button class="action-btn ${v.savedByMe ? 'saved' : ''}" type="button" aria-label="Save" data-action="save">${v.savedByMe ? ICON.bookmarkFill : ICON.bookmark}</button>
@@ -206,8 +293,9 @@ function renderFeedCards(items, { statusNote = null } = {}) {
           ${v.isAiGenerated ? `<span class="ai-badge">${escapeHtml(v.aiLabel || 'AI Generated')}</span>` : ''}
           <p>${escapeHtml(v.caption)}</p>
           <div class="meta-sub">
-            <span>${v.isPreview ? 'UI Preview' : `${formatCount(v.totalViews)} views`}</span>
+            <span>${formatCount(v.totalViews)} views</span>
             <span>${Math.round(v.durationSeconds || 0)}s</span>
+            ${v.isPreview ? '<span style="opacity:.7">Demo</span>' : ''}
             ${v.allowDownload ? '<button type="button" style="background:none;color:#ffd45a;padding:0;font-weight:700" data-action="download">Download</button>' : ''}
           </div>
         </div>
@@ -243,6 +331,14 @@ function renderFeedCards(items, { statusNote = null } = {}) {
           }).catch(() => {});
         }
       });
+    } else if (item.isPreview) {
+      const visualEl = card.querySelector('.creator-visual');
+      const toggleDemo = () => {
+        const paused = card.classList.toggle('reel-card-paused');
+        playBtn?.classList.toggle('hidden', !paused);
+      };
+      visualEl?.addEventListener('click', toggleDemo);
+      playBtn?.addEventListener('click', toggleDemo);
     }
 
     card.querySelectorAll('[data-action="like"]').forEach((btn) =>
@@ -267,8 +363,12 @@ async function loadFeed() {
     return;
   }
   if (!state.capabilities.databaseConfigured) {
-    state.feedItems = [PREVIEW_CARD];
-    renderFeedCards(state.feedItems, { statusNote: 'Preview Mode • Cloud SQL setup pending' });
+    state.feedItems = state.tab === 'trending'
+      ? [...DEMO_CARDS].sort((a, b) => b.totalViews - a.totalViews)
+      : state.tab === 'following'
+        ? DEMO_CARDS.filter((c) => c.followingCreator)
+        : [...DEMO_CARDS];
+    renderFeedCards(state.feedItems);
     return;
   }
   if (state.tab === 'following' && !state.firebaseUser) {
@@ -301,9 +401,10 @@ async function handleLike(item, card) {
   if (item.isPreview) {
     const btn = card.querySelector('[data-action="like"]');
     item.likedByMe = !item.likedByMe;
+    item.likeCount = Math.max(0, item.likeCount + (item.likedByMe ? 1 : -1));
     btn.classList.toggle('liked', item.likedByMe);
     btn.innerHTML = item.likedByMe ? ICON.heartFill : ICON.heart;
-    showToast('Preview mode: real likes DB connect hone par save honge.');
+    card.querySelector('[data-role="like-count"]').textContent = formatCount(item.likeCount);
     return;
   }
   if (!requireSignedIn('Like')) return;
@@ -322,7 +423,11 @@ async function handleLike(item, card) {
 
 async function handleSave(item, card) {
   if (item.isPreview) {
-    showToast('Save feature Cloud SQL + Login connect hone par live hoga.');
+    item.savedByMe = !item.savedByMe;
+    const btn = card.querySelector('[data-action="save"]');
+    btn.classList.toggle('saved', item.savedByMe);
+    btn.innerHTML = item.savedByMe ? ICON.bookmarkFill : ICON.bookmark;
+    showToast(item.savedByMe ? 'Saved (demo)' : 'Unsaved (demo)');
     return;
   }
   if (!requireSignedIn('Save')) return;
@@ -339,8 +444,19 @@ async function handleSave(item, card) {
 }
 
 async function handleFollow(item, card) {
-  if (item.isPreview || !item.creatorId) {
-    showToast('Follow feature Login connect hone par live hoga.');
+  if (item.isPreview) {
+    item.followingCreator = !item.followingCreator;
+    const plus = card.querySelector('.plus');
+    const pill = card.querySelector('.follow-pill');
+    if (plus) {
+      plus.classList.toggle('following', item.followingCreator);
+      plus.textContent = item.followingCreator ? '✓' : '+';
+    }
+    if (pill) {
+      pill.classList.toggle('following', item.followingCreator);
+      pill.textContent = item.followingCreator ? 'Following' : 'Follow';
+    }
+    showToast(item.followingCreator ? `@${item.creator.username} followed (demo)` : 'Unfollowed (demo)');
     return;
   }
   if (!requireSignedIn('Follow')) return;
