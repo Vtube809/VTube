@@ -381,15 +381,15 @@ main {
   backdrop-filter: blur(6px);
 }
 
-/* Right-side action rail — FIXED in place directly on body, positioned below browser overlays */
+/* Right-side action rail — FIXED in place directly on body, clean Reels-style outline icons */
 .actions {
   position: fixed;
   right: 10px;
-  bottom: calc(80px + env(safe-area-inset-bottom));
+  bottom: calc(82px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
+  gap: 14px;
   z-index: 10;
 }
 .actions[hidden],
@@ -405,34 +405,33 @@ video::-internal-media-controls-download-button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   color: var(--white);
   font-weight: 700;
-  font-size: 11px;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  font-size: 12px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.45);
 }
 
 .action-btn {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  background: rgba(20, 0, 38, 0.34);
+  background: transparent;
   color: var(--white);
   display: grid;
   place-items: center;
   padding: 0;
-  backdrop-filter: blur(4px);
-  transition: transform 0.12s ease, color 0.15s ease, background 0.15s ease;
+  transition: transform 0.12s ease, color 0.15s ease;
 }
 
 .action-btn:active {
-  transform: scale(0.92);
+  transform: scale(0.88);
 }
 
 .action-btn svg {
-  width: 22px;
-  height: 22px;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+  width: 27px;
+  height: 27px;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
 }
 
 .action-btn.liked {
@@ -484,26 +483,57 @@ video::-internal-media-controls-download-button {
   background: #2ab974;
 }
 
-/* Bottom-left creator metadata & caption */
+/* Bottom-left creator metadata & caption — clean Reels-style layout */
 .video-meta {
   position: absolute;
   left: 14px;
-  right: 74px;
-  bottom: 22px;
+  right: 68px;
+  bottom: 18px;
   z-index: 4;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92);
 }
 
 .creator-line {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.creator-meta-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #f8d3ff, #9c48e4);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  display: grid;
+  place-items: center;
+  color: #210047;
+  font-weight: 900;
+  font-size: 14px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.creator-identity {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.creator-handle-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .handle {
   font-weight: 800;
-  font-size: 15px;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .verified {
@@ -512,36 +542,38 @@ video::-internal-media-controls-download-button {
 }
 
 .follow-pill {
-  background: linear-gradient(100deg, #e817b9, #7900ed);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.78);
   color: var(--white);
-  padding: 5px 12px;
-  border-radius: 999px;
+  padding: 4px 12px;
+  border-radius: 8px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
+  backdrop-filter: blur(4px);
+  flex-shrink: 0;
 }
 
 .follow-pill.following {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.22);
   border: 1px solid rgba(255, 255, 255, 0.45);
 }
 
 .ai-badge {
   display: inline-block;
-  margin-top: 6px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: rgba(255, 212, 90, 0.18);
-  border: 1px solid rgba(255, 212, 90, 0.6);
-  color: var(--gold);
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: rgba(255, 232, 165, 0.95);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 .video-meta p {
-  margin: 7px 0 4px;
-  font-size: 14px;
+  margin: 8px 0 4px;
+  font-size: 13.5px;
   font-weight: 500;
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
 .meta-sub {

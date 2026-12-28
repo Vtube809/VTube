@@ -450,11 +450,16 @@ function renderFeedCards(items, { statusNote = null } = {}) {
 
         <div class="video-meta">
           <div class="creator-line">
-            <span class="handle">@${handle}</span>
-            ${verified}
-            <button class="follow-pill ${v.followingCreator ? 'following' : ''}" type="button" data-action="follow">${v.followingCreator ? 'Following' : 'Follow'}</button>
+            <div class="creator-meta-avatar">${escapeHtml((v.creator?.displayName || v.creator?.username || 'V').charAt(0).toUpperCase())}</div>
+            <div class="creator-identity">
+              <div class="creator-handle-row">
+                <span class="handle">@${handle}</span>
+                ${verified}
+                <button class="follow-pill ${v.followingCreator ? 'following' : ''}" type="button" data-action="follow">${v.followingCreator ? 'Following' : 'Follow'}</button>
+              </div>
+              ${v.isAiGenerated ? `<span class="ai-badge">${escapeHtml(v.aiLabel || 'AI Generated')}</span>` : ''}
+            </div>
           </div>
-          ${v.isAiGenerated ? `<span class="ai-badge">${escapeHtml(v.aiLabel || 'AI Generated')}</span>` : ''}
           <p>${escapeHtml(v.caption)}</p>
           <div class="meta-sub">
             <span>${formatCount(v.totalViews)} views</span>
