@@ -167,6 +167,12 @@
 </nav>
 
 <div class="actions fixed-actions" id="fixedActions" hidden aria-label="Video actions">
+  <div class="action action-view" aria-label="Views">
+    <span class="action-icon-static" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+    </span>
+    <small id="railViewCount">0</small>
+  </div>
   <div class="action">
     <button class="action-btn" id="railLikeBtn" type="button" aria-label="Like"></button>
     <small id="railLikeCount">0</small>
@@ -190,6 +196,6 @@
 </div>
 
 <script src="supabase-config.js" onerror="window.VTUBE_SUPABASE=null"></script>
-<script type="module" src="app.js?v=30"></script>
+<script type="module" src="app.js?v=31"></script>
 </body>
 </html>

@@ -244,6 +244,7 @@ function syncFixedActionRail(item) {
   const initial = (item.creator?.displayName || item.creator?.username || 'V').charAt(0).toUpperCase();
   const avatarEl = document.getElementById('railAvatar');
   const followBtn = document.getElementById('railFollowBtn');
+  const viewCount = document.getElementById('railViewCount');
   const likeBtn = document.getElementById('railLikeBtn');
   const likeCount = document.getElementById('railLikeCount');
   const commentBtn = document.getElementById('railCommentBtn');
@@ -257,6 +258,7 @@ function syncFixedActionRail(item) {
     followBtn.classList.toggle('following', Boolean(item.followingCreator));
     followBtn.textContent = item.followingCreator ? '✓' : '+';
   }
+  if (viewCount) viewCount.textContent = formatCount(item.totalViews);
   if (likeBtn) {
     likeBtn.classList.toggle('liked', Boolean(item.likedByMe));
     likeBtn.innerHTML = item.likedByMe ? ICON.heartFill : ICON.heart;
@@ -461,12 +463,10 @@ function renderFeedCards(items, { statusNote = null } = {}) {
             </div>
           </div>
           <p>${escapeHtml(v.caption)}</p>
-          <div class="meta-sub">
-            <span>${formatCount(v.totalViews)} views</span>
-            <span>${Math.round(v.durationSeconds || 0)}s</span>
+          ${(v.isPreview || v.allowDownload) ? `<div class="meta-sub">
             ${v.isPreview ? '<span style="opacity:.7">Demo</span>' : ''}
             ${v.allowDownload ? '<button type="button" style="background:none;color:#ffd45a;padding:0;font-weight:700" data-action="download">Download</button>' : ''}
-          </div>
+          </div>` : ''}
         </div>
       </article>`;
   }).join('');

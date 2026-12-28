@@ -428,10 +428,19 @@ video::-internal-media-controls-download-button {
   transform: scale(0.88);
 }
 
-.action-btn svg {
+.action-btn svg,
+.action-icon-static svg {
   width: 27px;
   height: 27px;
   filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
+}
+
+.action-icon-static {
+  width: 38px;
+  height: 30px;
+  color: var(--white);
+  display: grid;
+  place-items: center;
 }
 
 .action-btn.liked {
