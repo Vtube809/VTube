@@ -2,14 +2,24 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#210047">
 <meta name="description" content="VTube — Watch, Create, Share">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="vtube-icon-192-transparent.png">
 <link rel="apple-touch-icon" href="vtube-icon-192-transparent.png">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=26">
 <title>VTube — Watch • Create • Share</title>
+<script>
+(function () {
+  var isTouch = window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches);
+  var isMobileUA = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(navigator.userAgent || '');
+  var smallPhysicalScreen = Math.min(screen.width || 9999, screen.height || 9999) <= 600;
+  if (isTouch || isMobileUA || smallPhysicalScreen) {
+    document.documentElement.classList.add('force-mobile');
+  }
+})();
+</script>
 </head>
 <body class="home-active">
 <header class="top-header" id="topHeader">

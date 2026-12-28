@@ -151,7 +151,8 @@ button {
 }
 
 main {
-  max-width: 520px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
   padding-bottom: 68px;
 }
@@ -993,25 +994,49 @@ textarea {
   to { transform: translateX(135%); }
 }
 
-@media (min-width: 560px) {
-  .top-header {
+/* Real desktop screens only (mouse/trackpad). Phones stay full-width mobile even in Chrome Desktop Site mode. */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  html:not(.force-mobile) main {
+    max-width: 520px;
+  }
+  html:not(.force-mobile) .top-header {
     max-width: 520px;
     left: 50%;
     transform: translateX(-50%);
   }
-  .actions {
+  html:not(.force-mobile) .actions {
     right: max(10px, calc(50% - 250px));
   }
-  .feed-card {
+  html:not(.force-mobile) .feed-card {
     border-left: 1px solid rgba(117, 70, 154, 0.35);
     border-right: 1px solid rgba(117, 70, 154, 0.35);
   }
-  .brand-logo {
+  html:not(.force-mobile) .brand-logo {
     width: 40px;
     height: 40px;
   }
-  .tab {
+  html:not(.force-mobile) .tab {
     font-size: 13px;
     padding: 6px 9px;
   }
+}
+
+html.force-mobile main,
+html.force-mobile .top-header,
+html.force-mobile .feed-scroller,
+html.force-mobile .feed-card {
+  width: 100% !important;
+  max-width: 100% !important;
+  left: 0 !important;
+  right: 0 !important;
+  transform: none !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+}
+html.force-mobile .actions {
+  right: 10px !important;
+}
+html.force-mobile .bottom-nav {
+  width: 100% !important;
+  max-width: 100% !important;
 }
