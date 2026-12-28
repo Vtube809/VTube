@@ -8,16 +8,28 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="vtube-icon-192-transparent.png">
 <link rel="apple-touch-icon" href="vtube-icon-192-transparent.png">
-<link rel="stylesheet" href="app.css?v=26">
+<link rel="stylesheet" href="app.css?v=27">
 <title>VTube — Watch • Create • Share</title>
 <script>
 (function () {
-  var isTouch = window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches);
-  var isMobileUA = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(navigator.userAgent || '');
-  var smallPhysicalScreen = Math.min(screen.width || 9999, screen.height || 9999) <= 600;
-  if (isTouch || isMobileUA || smallPhysicalScreen) {
-    document.documentElement.classList.add('force-mobile');
+  function applyMobileScale() {
+    var isTouch = window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches);
+    var isMobileUA = /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(navigator.userAgent || '');
+    var physW = Math.min(screen.width || 9999, screen.height || 9999);
+    var isPhone = isTouch || isMobileUA || physW <= 600;
+    if (isPhone) {
+      document.documentElement.classList.add('force-mobile');
+      var target = physW <= 600 ? physW : 390;
+      var scale = window.innerWidth > 600 ? Math.min(2.6, Math.max(1, window.innerWidth / target)) : 1;
+      document.documentElement.style.setProperty('--ui-scale', scale.toFixed(2));
+      document.documentElement.classList.toggle('desktop-spoof', scale > 1.15);
+    } else {
+      document.documentElement.classList.remove('force-mobile', 'desktop-spoof');
+      document.documentElement.style.setProperty('--ui-scale', '1');
+    }
   }
+  applyMobileScale();
+  window.addEventListener('resize', applyMobileScale);
 })();
 </script>
 </head>

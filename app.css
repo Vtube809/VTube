@@ -1040,3 +1040,18 @@ html.force-mobile .bottom-nav {
   width: 100% !important;
   max-width: 100% !important;
 }
+
+/* When a phone forces Chrome "Desktop site" (~980px layout), scale UI chrome back to real phone size. */
+html.desktop-spoof .top-header,
+html.desktop-spoof .bottom-nav,
+html.desktop-spoof .actions,
+html.desktop-spoof .video-meta {
+  zoom: var(--ui-scale, 1);
+}
+html.desktop-spoof .feed-scroller,
+html.desktop-spoof .feed-card {
+  height: calc(100dvh - 68px * var(--ui-scale, 1));
+}
+html.desktop-spoof .actions {
+  bottom: calc(80px + env(safe-area-inset-bottom));
+}
