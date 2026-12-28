@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f0659">
+<link rel="icon" type="image/png" sizes="192x192" href="vtube-icon-192-transparent.png">
+<link rel="stylesheet" href="portal.css">
+<title>VTube — Admin Panel</title>
+</head>
+<body>
+<header class="p-header">
+  <a class="p-brand" href="index.html">
+    <img src="vtube-logo-transparent.png" alt="VTube">
+    <span>VTube</span>
+    <span class="p-pill admin">🛡 Admin Panel</span>
+  </a>
+  <div class="p-header-actions">
+    <a class="p-link-btn" href="creator.html">Creator</a>
+    <a class="p-link-btn" href="index.html">Public App</a>
+    <button class="p-link-btn" id="logoutBtn" type="button" hidden>Logout</button>
+  </div>
+</header>
+
+<div class="auth-wrap" id="authView">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <img src="vtube-logo-transparent.png" alt="VTube">
+      <div>
+        <strong style="font-size:20px;color:#2f0659">VTube Admin</strong>
+        <div class="muted" style="font-size:12px">Authorized Administrators Only</div>
+      </div>
+    </div>
+    <h1>Secure Admin Login</h1>
+    <p class="muted">Sirf verified <code>admin</code> role wale accounts is dashboard ko access kar sakte hain.</p>
+    <form id="loginForm">
+      <label for="loginEmail">Admin Email</label>
+      <input id="loginEmail" type="email" required placeholder="admin@example.com">
+      <label for="loginPassword">Password</label>
+      <input id="loginPassword" type="password" required minlength="6" placeholder="Password">
+      <div class="btn-row">
+        <button class="btn primary" type="submit" style="flex:1">Sign In to Admin Panel</button>
+      </div>
+    </form>
+    <div id="authError" class="muted" style="color:#dc2626;margin-top:10px;font-weight:700"></div>
+    <p class="muted" style="margin-top:14px;font-size:12px">Creator login? <a href="creator.html" style="color:#6d0ed1;font-weight:700">Open Creator Dashboard</a></p>
+  </div>
+</div>
+
+<div class="p-shell" id="appView" hidden>
+  <nav class="p-nav" aria-label="Admin Sections">
+    <button class="active" data-tab="dashboard">Dashboard</button>
+    <button data-tab="videos">Videos &amp; Moderation</button>
+    <button data-tab="users">Users &amp; Roles</button>
+    <button data-tab="creators">Creator Approvals</button>
+    <button data-tab="reports">Reports &amp; Appeals</button>
+    <button data-tab="retention">Auto Delete &amp; Records</button>
+    <button data-tab="monetization">Monetization &amp; Ads</button>
+    <button data-tab="gifts">Coins &amp; Gifts</button>
+    <button data-tab="settings">Platform Settings</button>
+    <button data-tab="logs">Activity Logs</button>
+  </nav>
+
+  <main class="p-main">
+    <section class="p-section active" id="sec-dashboard">
+      <div class="p-title-row">
+        <h2>Admin Dashboard</h2>
+        <button class="btn secondary" type="button" id="refreshBtn">Refresh Live Data</button>
+      </div>
+      <div class="kpi-grid cols-5" id="adminKpis"></div>
+      <div class="card">
+        <h3>Quick Platform Controls</h3>
+        <div id="quickToggles"></div>
+      </div>
+      <div class="card">
+        <h3>Video Retention Schedule (Auto-Delete by Views)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Views Range</th><th>Retention Period</th></tr></thead>
+            <tbody>
+              <tr><td>0 – 99</td><td>7 दिन</td></tr>
+              <tr><td>100 – 999</td><td>12 दिन</td></tr>
+              <tr><td>1,000 – 99,999</td><td>18 दिन</td></tr>
+              <tr><td>1,00,000 – 10,00,000</td><td>30 दिन</td></tr>
+              <tr><td>10,00,000 से अधिक</td><td>30 दिन</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="p-section" id="sec-videos">
+      <div class="p-title-row"><h2>Video Management &amp; AI Moderation</h2></div>
+      <div class="card" id="adminVideosList"><p class="muted">Loading videos...</p></div>
+    </section>
+
+    <section class="p-section" id="sec-users">
+      <div class="p-title-row"><h2>User Management &amp; Roles</h2></div>
+      <div class="card"><div class="table-wrap" id="adminUsersTable"></div></div>
+    </section>
+
+    <section class="p-section" id="sec-creators">
+      <div class="p-title-row"><h2>Creator Applications &amp; ID Review</h2></div>
+      <div class="card" id="adminAppsList"></div>
+    </section>
+
+    <section class="p-section" id="sec-reports">
+      <div class="p-title-row"><h2>Reports, Complaints &amp; Appeals</h2></div>
+      <div class="card"><h3>Open Reports</h3><div id="adminReportsList"></div></div>
+      <div class="card"><h3>Creator Appeals</h3><div id="adminAppealsList"></div></div>
+    </section>
+
+    <section class="p-section" id="sec-retention">
+      <div class="p-title-row"><h2>Automatic Video Delete &amp; Protected Records</h2></div>
+      <div class="card" id="retentionControlCard"></div>
+      <div class="card">
+        <h3>Admin Deleted Video Records (Permanent Audit)</h3>
+        <div id="adminDeletedRecords"></div>
+      </div>
+    </section>
+
+    <section class="p-section" id="sec-monetization">
+      <div class="p-title-row"><h2>Monetization &amp; Google Ads Settings</h2></div>
+      <div class="card" id="monetizationCard"></div>
+      <form class="card" id="adsSettingsForm">
+        <h3>Google Ads Settings</h3>
+        <label style="display:flex;align-items:center;gap:8px">
+          <input id="adsEnabled" type="checkbox" style="width:auto;margin:0">
+          <span>Enable Ads (default OFF at launch)</span>
+        </label>
+        <label for="adsPublisherId">Google Ads Publisher ID</label>
+        <input id="adsPublisherId" type="text" placeholder="ca-pub-XXXXXXXXXXXXXXXX">
+        <label for="adsFeedUnit">Feed Ad Unit ID</label>
+        <input id="adsFeedUnit" type="text" placeholder="XXXXXXXXXX">
+        <label for="adsBannerUnit">Banner Ad Unit ID</label>
+        <input id="adsBannerUnit" type="text" placeholder="XXXXXXXXXX">
+        <div class="btn-row"><button class="btn primary" type="submit">Save Ads Settings</button></div>
+      </form>
+    </section>
+
+    <section class="p-section" id="sec-gifts">
+      <div class="p-title-row"><h2>Creator Coin &amp; Gift Settings</h2></div>
+      <div class="card" id="coinSettingsCard"></div>
+      <div class="card">
+        <h3>Virtual Gifts Catalog</h3>
+        <div id="adminGiftsList"></div>
+      </div>
+    </section>
+
+    <section class="p-section" id="sec-settings">
+      <div class="p-title-row"><h2>Platform &amp; Upload Settings</h2></div>
+      <form class="card" id="uploadLimitForm">
+        <h3>Upload &amp; Retention Policy</h3>
+        <label for="dailyMax">Daily Upload Cap (videos/user)</label>
+        <input id="dailyMax" type="number" min="1" max="20" required>
+        <label for="maxBytesMb">Max File Size (MB)</label>
+        <input id="maxBytesMb" type="number" min="5" max="200" required>
+        <div class="btn-row"><button class="btn primary" type="submit">Save Upload Settings</button></div>
+      </form>
+      <div class="card" id="platformFlagsCard"></div>
+    </section>
+
+    <section class="p-section" id="sec-logs">
+      <div class="p-title-row"><h2>Admin Activity Logs (Immutable Audit Trail)</h2></div>
+      <div class="card"><div class="table-wrap" id="adminLogsTable"></div></div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="supabase-config.js"></script>
+<script type="module" src="admin.js"></script>
+</body>
+</html>
