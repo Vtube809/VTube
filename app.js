@@ -960,16 +960,17 @@ async function refreshMe() {
 // ---------------------------------------------------------------------------
 // Create Video Upload Flow (10–30s validation + GCS V4 signed PUT)
 // ---------------------------------------------------------------------------
-function parseMp4MvhdDuration(buffer) {
+function parseMp4DurationBox(buffer) {
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
-  for (let i = 4; i + 32 < bytes.length; i += 1) {
-    if (
-      bytes[i] === 0x6d && // m
-      bytes[i + 1] === 0x76 && // v
-      bytes[i + 2] === 0x68 && // h
-      bytes[i + 3] === 0x64 // d
-    ) {
+  let best = null;
+  for (let i = 4; i + 28 < bytes.length; i += 1) {
+    const c0 = bytes[i];
+    const c1 = bytes[i + 1];
+    const c2 = bytes[i + 2];
+    const c3 = bytes[i + 3];
+    // mvhd (Movie Header)
+    if (c0 === 0x6d && c1 === 0x76 && c2 === 0x68 && c3 === 0x64) {
       const boxSize = view.getUint32(i - 4, false);
       if (boxSize < 100 || boxSize > 512) continue;
       const version = bytes[i + 4];
@@ -991,21 +992,114 @@ function parseMp4MvhdDuration(buffer) {
         }
       }
     }
+    // mdhd (Media Header fallback when mvhd duration is 0)
+    if (c0 === 0x6d && c1 === 0x64 && c2 === 0x68 && c3 === 0x64) {
+      const boxSize = view.getUint32(i - 4, false);
+      if (boxSize < 32 || boxSize > 128) continue;
+      const version = bytes[i + 4];
+      let seconds = null;
+      if (version === 0 && i + 24 <= bytes.length) {
+        const timescale = view.getUint32(i + 16, false);
+        const duration = view.getUint32(i + 20, false);
+        if (timescale > 0 && duration > 0) seconds = duration / timescale;
+      } else if (version === 1 && i + 36 <= bytes.length) {
+        const timescale = view.getUint32(i + 24, false);
+        const hi = BigInt(view.getUint32(i + 28, false));
+        const lo = BigInt(view.getUint32(i + 32, false));
+        const duration = (hi << 32n) | lo;
+        if (timescale > 0 && duration > 0n) seconds = Number(duration) / timescale;
+      }
+      if (seconds !== null && seconds > 0 && seconds < 3600) {
+        best = best === null ? seconds : Math.max(best, seconds);
+      }
+    }
+  }
+  return best;
+}
+
+async function readMoovBoxFromFile(file) {
+  let offset = 0;
+  let steps = 0;
+  while (offset + 8 <= file.size && steps < 64) {
+    steps += 1;
+    const hdrBuf = await file.slice(offset, Math.min(file.size, offset + 16)).arrayBuffer();
+    if (hdrBuf.byteLength < 8) break;
+    const view = new DataView(hdrBuf);
+    let size = view.getUint32(0, false);
+    const type = String.fromCharCode(
+      view.getUint8(4),
+      view.getUint8(5),
+      view.getUint8(6),
+      view.getUint8(7),
+    );
+    let headerLen = 8;
+    if (size === 1) {
+      if (hdrBuf.byteLength < 16) break;
+      const hi = BigInt(view.getUint32(8, false));
+      const lo = BigInt(view.getUint32(12, false));
+      size = Number((hi << 32n) | lo);
+      headerLen = 16;
+    } else if (size === 0) {
+      size = file.size - offset;
+    }
+    if (size < headerLen || offset + size > file.size) break;
+    if (type === 'moov') {
+      const moovLen = Math.min(size, 8 * 1024 * 1024);
+      const moovBuf = await file.slice(offset, offset + moovLen).arrayBuffer();
+      const parsed = parseMp4DurationBox(moovBuf);
+      if (parsed !== null) return parsed;
+      return null;
+    }
+    offset += size;
   }
   return null;
 }
 
 async function readMp4DurationFromBytes(file) {
-  const chunkSize = 2 * 1024 * 1024;
-  // Raw camera MP4s often place moov/mvhd at the start OR the very end of the file.
+  const fromMoov = await readMoovBoxFromFile(file);
+  if (fromMoov !== null) return fromMoov;
+
+  const chunkSize = 4 * 1024 * 1024;
+  // Raw camera/AI MP4s often place moov/mvhd at the start OR the very end of the file.
   const headBuf = await file.slice(0, Math.min(file.size, chunkSize)).arrayBuffer();
-  const fromHead = parseMp4MvhdDuration(headBuf);
+  const fromHead = parseMp4DurationBox(headBuf);
   if (fromHead !== null) return fromHead;
   if (file.size > chunkSize) {
     const start = Math.max(0, file.size - chunkSize);
     const tailBuf = await file.slice(start, file.size).arrayBuffer();
-    const fromTail = parseMp4MvhdDuration(tailBuf);
+    const fromTail = parseMp4DurationBox(tailBuf);
     if (fromTail !== null) return fromTail;
+  }
+  return null;
+}
+
+async function readWebmDurationFromBytes(file) {
+  const headBuf = await file.slice(0, Math.min(file.size, 256 * 1024)).arrayBuffer();
+  const bytes = new Uint8Array(headBuf);
+  const view = new DataView(headBuf);
+  let timecodeScale = 1000000; // default 1ms in ns
+  for (let i = 0; i + 12 < bytes.length; i += 1) {
+    // TimecodeScale element: 0x2A 0xD7 0xB1
+    if (bytes[i] === 0x2a && bytes[i + 1] === 0xd7 && bytes[i + 2] === 0xb1) {
+      const lenByte = bytes[i + 3];
+      const len = lenByte & 0x7f;
+      if (len >= 1 && len <= 8 && i + 4 + len <= bytes.length) {
+        let val = 0;
+        for (let j = 0; j < len; j += 1) val = val * 256 + bytes[i + 4 + j];
+        if (val > 0) timecodeScale = val;
+      }
+    }
+    // Duration element: 0x44 0x89 (float32 size 0x84 or float64 size 0x88)
+    if (bytes[i] === 0x44 && bytes[i + 1] === 0x89) {
+      const sz = bytes[i + 2];
+      let raw = null;
+      if (sz === 0x84 && i + 7 <= bytes.length) raw = view.getFloat32(i + 3, false);
+      else if (sz === 0x88 && i + 11 <= bytes.length) raw = view.getFloat64(i + 3, false);
+      if (raw !== null && Number.isFinite(raw) && raw > 0) {
+        const seconds = (raw * timecodeScale) / 1e9;
+        if (seconds > 0 && seconds < 3600) return seconds;
+      }
+    }
   }
   return null;
 }
@@ -1026,7 +1120,7 @@ function readVideoDurationViaElement(file) {
     };
     const timer = setTimeout(() => {
       finish(reject, new Error('Video metadata timeout.'));
-    }, 8000);
+    }, 12000);
     v.preload = 'metadata';
     v.muted = true;
     v.playsInline = true;
@@ -1050,11 +1144,17 @@ function readVideoDurationViaElement(file) {
 async function readVideoDuration(file) {
   try {
     return await readVideoDurationViaElement(file);
-  } catch (elementErr) {
-    // Fallback for Android HEVC/H.265 or camera MP4s whose codec the browser won't decode.
+  } catch {
+    // Fallback for Android HEVC/H.265, camera MP4/MOV, or WebM whose codec the browser won't decode.
     try {
-      const parsed = await readMp4DurationFromBytes(file);
-      if (parsed !== null) return parsed;
+      const parsedMp4 = await readMp4DurationFromBytes(file);
+      if (parsedMp4 !== null) return parsedMp4;
+    } catch {
+      // Continue to WebM fallback
+    }
+    try {
+      const parsedWebm = await readWebmDurationFromBytes(file);
+      if (parsedWebm !== null) return parsedWebm;
     } catch {
       // Fall through to helpful error message
     }
