@@ -24,7 +24,7 @@ const state = {
   deferredPrompt: null,
   trackedViews: new Set(),
   activeFeedItem: null,
-  isMuted: true,
+  isMuted: false,
 };
 
 function currentUserId() {
@@ -285,6 +285,10 @@ function wireFixedActionRail() {
   if (!rail || rail.dataset.wired === 'true') return;
   rail.dataset.wired = 'true';
 
+  document.getElementById('soundHint')?.addEventListener('click', () => {
+    unmuteActiveVideo();
+  });
+
   document.getElementById('railFollowBtn')?.addEventListener('click', () => {
     if (state.activeFeedItem) handleFollow(state.activeFeedItem, getActiveCardElement());
   });
@@ -315,14 +319,54 @@ function pauseAllVideos(exceptVideo = null) {
   });
 }
 
+let activeVideoEl = null;
+let autoUnmuteBound = false;
+let lastUnmuteAt = 0;
+
+function setSoundHint(visible) {
+  const hint = document.getElementById('soundHint');
+  if (hint) hint.hidden = !visible;
+}
+
+function unmuteActiveVideo() {
+  const wasMuted = Boolean(activeVideoEl && activeVideoEl.muted);
+  state.isMuted = false;
+  if (wasMuted) lastUnmuteAt = Date.now();
+  if (activeVideoEl && !activeVideoEl.paused) {
+    activeVideoEl.muted = false;
+    activeVideoEl.play().catch(() => {});
+  } else if (activeVideoEl) {
+    activeVideoEl.muted = false;
+  }
+  setSoundHint(false);
+}
+
+function bindAutoUnmuteOnFirstGesture() {
+  if (autoUnmuteBound) return;
+  autoUnmuteBound = true;
+  const onGesture = () => {
+    unmuteActiveVideo();
+    ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
+      document.removeEventListener(evt, onGesture, true);
+    });
+  };
+  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
+    document.addEventListener(evt, onGesture, { capture: true, passive: true });
+  });
+}
+
 function activateCard(item, card) {
   if (!item) return;
   syncFixedActionRail(item);
   const videoEl = card?.querySelector('video') || null;
   const playBtn = card?.querySelector('[data-action="play"]') || null;
+  activeVideoEl = videoEl;
 
   pauseAllVideos(videoEl);
-  if (!videoEl || !document.body.classList.contains('home-active')) return;
+  if (!videoEl || !document.body.classList.contains('home-active')) {
+    setSoundHint(false);
+    return;
+  }
 
   videoEl.muted = Boolean(state.isMuted);
   const playPromise = videoEl.play();
@@ -330,14 +374,18 @@ function activateCard(item, card) {
     playPromise
       .then(() => {
         playBtn?.classList.add('hidden');
+        setSoundHint(Boolean(videoEl.muted));
       })
       .catch(() => {
-        // Mobile browsers block unmuted autoplay before a tap; fall back to muted autoplay.
+        // Mobile browsers block unmuted autoplay before the first tap; play muted briefly and auto-unmute on first gesture.
         videoEl.muted = true;
+        bindAutoUnmuteOnFirstGesture();
         videoEl.play().then(() => {
           playBtn?.classList.add('hidden');
+          setSoundHint(true);
         }).catch(() => {
           playBtn?.classList.remove('hidden');
+          setSoundHint(false);
         });
       });
   }
@@ -381,7 +429,7 @@ function renderFeedCards(items, { statusNote = null } = {}) {
     const verified = v.creator?.isVerifiedCreator ? '<span class="verified" title="Verified Creator">●</span>' : '';
     const chipHtml = statusNote ? `<div class="status-chip">${escapeHtml(statusNote)}</div>` : '';
     const mediaHtml = v.playbackUrl
-      ? `<video src="${escapeHtml(v.playbackUrl)}" playsinline loop muted preload="metadata" controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback data-video-id="${escapeHtml(v.id)}"></video>`
+      ? `<video src="${escapeHtml(v.playbackUrl)}" playsinline loop preload="metadata" controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback data-video-id="${escapeHtml(v.id)}"></video>`
       : `<div class="creator-visual ${escapeHtml(v.theme || 'theme-purple')}">
            <div class="reel-orb a"></div>
            <div class="reel-orb b"></div>
@@ -434,8 +482,13 @@ function renderFeedCards(items, { statusNote = null } = {}) {
           state.isMuted = false;
           pauseAllVideos(videoEl);
           videoEl.muted = false;
+          setSoundHint(false);
           videoEl.play().catch(() => {});
           playBtn?.classList.add('hidden');
+        } else if (videoEl.muted) {
+          unmuteActiveVideo();
+        } else if (Date.now() - lastUnmuteAt < 400) {
+          return;
         } else {
           videoEl.pause();
           playBtn?.classList.remove('hidden');

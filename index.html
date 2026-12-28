@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="vtube-icon-192-transparent.png">
 <link rel="apple-touch-icon" href="vtube-icon-192-transparent.png">
-<link rel="stylesheet" href="app.css?v=27">
+<link rel="stylesheet" href="app.css?v=28">
 <title>VTube — Watch • Create • Share</title>
 <script>
 (function () {
@@ -35,7 +35,7 @@
 </head>
 <body class="home-active">
 <header class="top-header" id="topHeader">
-  <a class="brand" href="#home" aria-label="VTube Home"><img src="vtube-logo-transparent.png" alt="VTube" class="brand-logo"></a>
+  <a class="brand" href="#home" aria-label="VTube Home"><img src="vtube-logo-transparent.png" alt="" class="brand-logo"><span class="brand-text">VTube</span></a>
   <div class="tabs" role="tablist" aria-label="Feed Tabs">
     <button class="tab active" type="button" data-tab="foryou">For You</button>
     <button class="tab" type="button" data-tab="following">Following</button>
@@ -59,6 +59,8 @@
   </div>
   <div class="bg-upload-track"><div class="bg-upload-fill indeterminate" id="bgUploadFill"></div></div>
 </div>
+
+<button class="sound-hint" id="soundHint" type="button" hidden aria-label="Turn sound on">🔇 Tap for sound</button>
 
 <main>
   <section id="home" class="page active">
