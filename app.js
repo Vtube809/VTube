@@ -738,9 +738,12 @@ async function handleDownload(item) {
 }
 
 function shareVideo(item) {
-  const url = item.isPreview ? location.href : `${location.origin}/?video=${encodeURIComponent(item.id)}`;
+  const baseUrl = `${location.origin}${location.pathname}`;
+  const url = item.isPreview
+    ? baseUrl
+    : `${baseUrl}?video=${encodeURIComponent(item.id)}&open=chrome`;
   if (navigator.share) {
-    navigator.share({ title: 'VTube', text: item.caption || 'VTube par video dekhein', url }).catch(() => {});
+    navigator.share({ title: 'VTube', text: item.caption || 'VTube par video dekhein — Chrome mein kholkar app install karein', url }).catch(() => {});
   } else if (navigator.clipboard) {
     navigator.clipboard.writeText(url).then(() => showToast('Link copy ho gaya!')).catch(() => showToast(url));
   } else {
@@ -1550,32 +1553,132 @@ function isInstalled() {
     || window.navigator.standalone === true;
 }
 
+function detectBrowserEnv() {
+  const ua = navigator.userAgent || '';
+  const isAndroid = /Android/i.test(ua);
+  const isInApp = /FBAN|FBAV|Instagram|WhatsApp|Telegram|Line\/|MicroMessenger|Snapchat|Twitter|wv\)|; wv\)/i.test(ua);
+  const isOtherAndroidBrowser = /EdgA|OPR|SamsungBrowser|UCBrowser|MiuiBrowser|YaBrowser|Firefox|Brave/i.test(ua);
+  const isChromeAndroid = isAndroid && /Chrome\/\d+/i.test(ua) && !isInApp && !isOtherAndroidBrowser;
+  return { isAndroid, isInApp, isChromeAndroid };
+}
+
+function buildChromeIntentUrl(targetHref) {
+  const url = new URL(targetHref);
+  // Strip any flag that could cause an unnecessary prompt once inside Chrome
+  url.searchParams.delete('open');
+  const cleanUrl = url.toString();
+  const pathWithQuery = `${url.host}${url.pathname}${url.search}${url.hash}`;
+  return `intent://${pathWithQuery}#Intent;scheme=${url.protocol.replace(':', '')};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(cleanUrl)};end`;
+}
+
 function wirePwaInstall() {
   const banner = document.getElementById('installBanner');
-  if (isInstalled()) banner.classList.remove('show');
+  const chromeBanner = document.getElementById('chromeBanner');
+  const openChromeBtn = document.getElementById('openChromeBtn');
+  const copyRefLinkBtn = document.getElementById('copyRefLinkBtn');
+  const closeChromeBanner = document.getElementById('closeChromeBanner');
+  const closeInstallBanner = document.getElementById('closeInstallBanner');
+  const params = new URLSearchParams(location.search);
+  const isReferLink = params.has('ref') || params.has('video') || params.get('open') === 'chrome';
+  const { isAndroid, isInApp, isChromeAndroid } = detectBrowserEnv();
+
+  if (isInstalled()) {
+    banner?.classList.remove('show');
+    if (chromeBanner) chromeBanner.hidden = true;
+    return;
+  }
+
+  // On Android in-app browsers (WhatsApp/Instagram/Facebook/Telegram) or non-Chrome browsers,
+  // direct the user to Google Chrome so the native "Install App" prompt works reliably.
+  if (isAndroid && !isChromeAndroid && (isInApp || isReferLink)) {
+    const intentUrl = buildChromeIntentUrl(location.href);
+    if (openChromeBtn) openChromeBtn.href = intentUrl;
+    if (chromeBanner) chromeBanner.hidden = false;
+    banner?.classList.remove('show');
+
+    // Attempt a single automatic jump to Chrome when opened via a shared/referral link.
+    try {
+      const key = 'vtube_chrome_redirect_done';
+      if (isReferLink && !sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1');
+        setTimeout(() => {
+          window.location.href = intentUrl;
+        }, 350);
+      }
+    } catch {
+      // sessionStorage may be blocked in strict webviews; banner button remains available
+    }
+  }
+
+  closeChromeBanner?.addEventListener('click', () => {
+    if (chromeBanner) chromeBanner.hidden = true;
+  });
+
+  copyRefLinkBtn?.addEventListener('click', () => {
+    const url = new URL(location.href);
+    url.searchParams.delete('open');
+    const text = url.toString();
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text)
+        .then(() => showToast('Link copy ho gaya! Chrome mein paste karein.'))
+        .catch(() => showToast(text));
+    } else {
+      showToast('Browser menu se link copy karein');
+    }
+  });
+
+  closeInstallBanner?.addEventListener('click', () => {
+    banner?.classList.remove('show');
+    try { sessionStorage.setItem('vtube_install_dismissed', '1'); } catch {}
+  });
+
+  const canShowInstall = () => {
+    if (isInstalled()) return false;
+    if (chromeBanner && !chromeBanner.hidden) return false;
+    try {
+      if (sessionStorage.getItem('vtube_install_dismissed') === '1') return false;
+    } catch {}
+    return true;
+  };
+
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     state.deferredPrompt = e;
-    if (!isInstalled()) banner.classList.add('show');
+    if (canShowInstall()) banner?.classList.add('show');
   });
-  document.getElementById('installBtn').addEventListener('click', async () => {
+
+  // When a customer opens a referral link directly in Chrome, show the install prompt clearly.
+  if (isChromeAndroid && isReferLink && canShowInstall()) {
+    setTimeout(() => {
+      if (canShowInstall()) banner?.classList.add('show');
+    }, 1500);
+  }
+
+  document.getElementById('installBtn')?.addEventListener('click', async () => {
     if (state.deferredPrompt) {
       state.deferredPrompt.prompt();
       await state.deferredPrompt.userChoice;
       state.deferredPrompt = null;
-      banner.classList.remove('show');
+      banner?.classList.remove('show');
     } else {
-      showToast('Chrome menu ⋮ mein "Install app" chunein.');
+      showToast('Chrome menu ⋮ mein "Install app" ya "Add to Home screen" chunein.');
     }
   });
+
   window.addEventListener('appinstalled', () => {
-    banner.classList.remove('show');
+    banner?.classList.remove('show');
+    if (chromeBanner) chromeBanner.hidden = true;
     state.deferredPrompt = null;
     showToast('VTube install ho gaya!');
   });
+
   document.addEventListener('visibilitychange', () => {
-    if (isInstalled()) banner.classList.remove('show');
+    if (isInstalled()) {
+      banner?.classList.remove('show');
+      if (chromeBanner) chromeBanner.hidden = true;
+    }
   });
+
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }

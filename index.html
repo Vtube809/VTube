@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="vtube-icon-192-transparent.png">
 <link rel="apple-touch-icon" href="vtube-icon-192-transparent.png">
-<link rel="stylesheet" href="app.css?v=32">
+<link rel="stylesheet" href="app.css?v=33">
 <title>VTube — Watch • Create • Share</title>
 <script>
 (function () {
@@ -126,9 +126,24 @@
   </section>
 </main>
 
+<div class="chrome-banner" id="chromeBanner" hidden role="region" aria-label="Open in Chrome">
+  <div class="chrome-banner-copy">
+    <b>🌐 Chrome mein kholein</b>
+    <small>VTube app install karne ke liye link Chrome browser mein open karein.</small>
+  </div>
+  <div class="chrome-banner-actions">
+    <a class="chrome-open-btn" id="openChromeBtn" href="#">Open in Chrome</a>
+    <button class="chrome-copy-btn" id="copyRefLinkBtn" type="button" aria-label="Copy link">Copy</button>
+    <button class="banner-close-btn" id="closeChromeBanner" type="button" aria-label="Close">×</button>
+  </div>
+</div>
+
 <div class="install-banner" id="installBanner">
   <div><b>📲 Install VTube</b><small>Mobile mein app ki tarah use karein</small></div>
-  <button id="installBtn" type="button">Install</button>
+  <div class="install-banner-actions">
+    <button id="installBtn" type="button">Install</button>
+    <button class="banner-close-btn" id="closeInstallBanner" type="button" aria-label="Close">×</button>
+  </div>
 </div>
 
 <div class="sheet-backdrop" id="sheetBackdrop" role="dialog" aria-modal="true">
@@ -196,6 +211,6 @@
 </div>
 
 <script src="supabase-config.js" onerror="window.VTUBE_SUPABASE=null"></script>
-<script type="module" src="app.js?v=32"></script>
+<script type="module" src="app.js?v=33"></script>
 </body>
 </html>
