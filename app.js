@@ -331,30 +331,47 @@ function setSoundHint(visible) {
 }
 
 function unmuteActiveVideo() {
-  const wasMuted = Boolean(activeVideoEl && activeVideoEl.muted);
+  const v = activeVideoEl;
+  const wasMuted = Boolean(v && v.muted);
   state.isMuted = false;
   if (wasMuted) lastUnmuteAt = Date.now();
-  if (activeVideoEl && !activeVideoEl.paused) {
-    activeVideoEl.muted = false;
-    activeVideoEl.play().catch(() => {});
-  } else if (activeVideoEl) {
-    activeVideoEl.muted = false;
+  if (!v) {
+    setSoundHint(false);
+    return;
   }
-  setSoundHint(false);
+  v.muted = false;
+  const playPromise = v.play();
+  if (playPromise && typeof playPromise.then === 'function') {
+    playPromise
+      .then(() => {
+        v.closest('.feed-card')?.querySelector('[data-action="play"]')?.classList.add('hidden');
+        setSoundHint(false);
+      })
+      .catch(() => {
+        // Never leave video frozen/stopped if browser rejects unmuted playback.
+        v.muted = true;
+        v.play().then(() => {
+          v.closest('.feed-card')?.querySelector('[data-action="play"]')?.classList.add('hidden');
+          setSoundHint(true);
+        }).catch(() => {});
+      });
+  } else {
+    setSoundHint(false);
+  }
 }
 
 function bindAutoUnmuteOnFirstGesture() {
   if (autoUnmuteBound) return;
   autoUnmuteBound = true;
-  const onGesture = () => {
+  const onGesture = (e) => {
+    // Wait until a clean click gesture so Chrome permits unmuted playback without pausing the video.
+    if (e.target && e.target.closest && e.target.closest('#installPopup')) return;
     unmuteActiveVideo();
-    ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
-      document.removeEventListener(evt, onGesture, true);
-    });
+    document.removeEventListener('click', onGesture, true);
+    document.removeEventListener('keydown', onGesture, true);
   };
-  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
-    document.addEventListener(evt, onGesture, { capture: true, passive: true });
-  });
+  document.addEventListener('click', onGesture, { capture: true, passive: true });
+  document.addEventListener('keydown', onGesture, { capture: true, passive: true });
 }
 
 function activateCard(item, card) {
@@ -379,7 +396,7 @@ function activateCard(item, card) {
         setSoundHint(Boolean(videoEl.muted));
       })
       .catch(() => {
-        // Mobile browsers block unmuted autoplay before the first tap; play muted briefly and auto-unmute on first gesture.
+        // Mobile browsers block unmuted autoplay before the first tap; play muted briefly and auto-unmute on first click.
         videoEl.muted = true;
         bindAutoUnmuteOnFirstGesture();
         videoEl.play().then(() => {
@@ -487,12 +504,27 @@ function renderFeedCards(items, { statusNote = null } = {}) {
           state.isMuted = false;
           pauseAllVideos(videoEl);
           videoEl.muted = false;
-          setSoundHint(false);
-          videoEl.play().catch(() => {});
-          playBtn?.classList.add('hidden');
+          const p = videoEl.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              setSoundHint(false);
+              playBtn?.classList.add('hidden');
+            }).catch(() => {
+              videoEl.muted = true;
+              videoEl.play().then(() => {
+                setSoundHint(true);
+                playBtn?.classList.add('hidden');
+              }).catch(() => {
+                playBtn?.classList.remove('hidden');
+              });
+            });
+          } else {
+            setSoundHint(false);
+            playBtn?.classList.add('hidden');
+          }
         } else if (videoEl.muted) {
           unmuteActiveVideo();
-        } else if (Date.now() - lastUnmuteAt < 400) {
+        } else if (Date.now() - lastUnmuteAt < 800) {
           return;
         } else {
           videoEl.pause();
@@ -1622,6 +1654,9 @@ function wirePwaInstall() {
 
   const showCenteredPopup = (mode) => {
     if (!popup || isInstalled()) return;
+    // Never show double install prompts at the same time.
+    banner?.classList.remove('show');
+    if (chromeBanner) chromeBanner.hidden = true;
     if (mode === 'chrome-redirect') {
       if (popupTitle) popupTitle.textContent = 'Chrome mein Kholein & Install Karein';
       if (popupDesc) popupDesc.textContent = 'Is browser mein kuch buttons aur App Install properly kaam nahi karte. Neeche tap karke Chrome mein kholein!';
@@ -1651,10 +1686,10 @@ function wirePwaInstall() {
   copyRefLinkBtn?.addEventListener('click', copyCurrentShareLink);
 
   // On vivo/Oppo/Miui/Samsung/UC or in-app browsers (WhatsApp/Instagram/Facebook/Telegram),
-  // ALWAYS show the centered popup asking to open in Chrome & install, plus the bottom Chrome banner.
+  // show ONLY the centered popup (no duplicate bottom banner).
   if (isNonChromeAndroid) {
-    if (chromeBanner) chromeBanner.hidden = false;
     banner?.classList.remove('show');
+    if (chromeBanner) chromeBanner.hidden = true;
     showCenteredPopup('chrome-redirect');
 
     // Attempt a single automatic jump to Chrome when opened via a shared/referral link.
@@ -1674,7 +1709,6 @@ function wirePwaInstall() {
   }
 
   popupChromeBtn?.addEventListener('click', () => {
-    // Hide popup as Chrome opens
     setTimeout(() => {
       if (popup) popup.hidden = true;
     }, 300);
@@ -1715,16 +1749,19 @@ function wirePwaInstall() {
     e.preventDefault();
     state.deferredPrompt = e;
     if (canShowInstall()) {
-      banner?.classList.add('show');
-      if (isReferLink) showCenteredPopup('native-install');
+      if (isReferLink || (popup && !popup.hidden)) {
+        showCenteredPopup('native-install');
+      } else {
+        banner?.classList.add('show');
+      }
     }
   });
 
-  // When a customer opens a referral link directly in Chrome, show the centered install popup too.
+  // When a customer opens a referral link directly in Chrome, show ONLY the centered install popup.
   if (isChromeAndroid && isReferLink && canShowInstall()) {
     setTimeout(() => {
       if (canShowInstall()) showCenteredPopup('native-install');
-    }, 1200);
+    }, 900);
   }
 
   document.getElementById('installBtn')?.addEventListener('click', triggerNativeInstall);

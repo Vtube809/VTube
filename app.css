@@ -1193,7 +1193,7 @@ html.force-mobile .bottom-nav {
   top: 64px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 11;
+  z-index: 35;
   background: rgba(25, 0, 47, 0.78);
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.28);
