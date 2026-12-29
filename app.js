@@ -1596,9 +1596,8 @@ function wirePwaInstall() {
   const popupDesc = document.getElementById('installPopupDesc');
   const popupChromeBtn = document.getElementById('installPopupChromeBtn');
   const popupNativeBtn = document.getElementById('installPopupNativeBtn');
+  const popupRow = document.getElementById('installPopupRow');
   const popupCopyBtn = document.getElementById('installPopupCopyBtn');
-  const popupCloseBtn = document.getElementById('installPopupClose');
-  const popupLaterBtn = document.getElementById('installPopupLaterBtn');
 
   const params = new URLSearchParams(location.search);
   const isReferLink = params.has('ref') || params.has('video') || params.get('open') === 'chrome';
@@ -1623,35 +1622,31 @@ function wirePwaInstall() {
 
   const showCenteredPopup = (mode) => {
     if (!popup || isInstalled()) return;
-    try {
-      if (sessionStorage.getItem('vtube_popup_dismissed') === '1' && !isNonChromeAndroid) return;
-    } catch {}
     if (mode === 'chrome-redirect') {
       if (popupTitle) popupTitle.textContent = 'Chrome mein Kholein & Install Karein';
       if (popupDesc) popupDesc.textContent = 'Is browser mein kuch buttons aur App Install properly kaam nahi karte. Neeche tap karke Chrome mein kholein!';
       if (popupChromeBtn) popupChromeBtn.hidden = false;
       if (popupNativeBtn) popupNativeBtn.hidden = true;
+      if (popupRow) popupRow.hidden = false;
       if (popupCopyBtn) popupCopyBtn.hidden = false;
     } else {
       if (popupTitle) popupTitle.textContent = 'VTube App Install Karein';
       if (popupDesc) popupDesc.textContent = 'Fast full-screen videos aur smooth experience ke liye VTube ko apne mobile mein install karein.';
       if (popupChromeBtn) popupChromeBtn.hidden = true;
       if (popupNativeBtn) popupNativeBtn.hidden = false;
+      if (popupRow) popupRow.hidden = true;
       if (popupCopyBtn) popupCopyBtn.hidden = true;
     }
     popup.hidden = false;
+    // Keep background video playing clearly behind the popup
+    if (activeVideoEl && activeVideoEl.paused && document.body.classList.contains('home-active')) {
+      activeVideoEl.play().catch(() => {
+        activeVideoEl.muted = true;
+        activeVideoEl.play().catch(() => {});
+      });
+    }
   };
 
-  const dismissPopup = () => {
-    if (popup) popup.hidden = true;
-    try { sessionStorage.setItem('vtube_popup_dismissed', '1'); } catch {}
-  };
-
-  popupCloseBtn?.addEventListener('click', dismissPopup);
-  popupLaterBtn?.addEventListener('click', dismissPopup);
-  popup?.addEventListener('click', (e) => {
-    if (e.target === popup) dismissPopup();
-  });
   popupCopyBtn?.addEventListener('click', copyCurrentShareLink);
   copyRefLinkBtn?.addEventListener('click', copyCurrentShareLink);
 
@@ -1678,6 +1673,13 @@ function wirePwaInstall() {
     }
   }
 
+  popupChromeBtn?.addEventListener('click', () => {
+    // Hide popup as Chrome opens
+    setTimeout(() => {
+      if (popup) popup.hidden = true;
+    }, 300);
+  });
+
   closeChromeBanner?.addEventListener('click', () => {
     if (chromeBanner) chromeBanner.hidden = true;
   });
@@ -1697,11 +1699,13 @@ function wirePwaInstall() {
   };
 
   const triggerNativeInstall = async () => {
+    // Close the popup automatically as soon as user clicks Install
+    hideAllInstallUI();
+    unmuteActiveVideo();
     if (state.deferredPrompt) {
       state.deferredPrompt.prompt();
       await state.deferredPrompt.userChoice;
       state.deferredPrompt = null;
-      hideAllInstallUI();
     } else {
       showToast('Chrome menu ⋮ mein "Install app" ya "Add to Home screen" chunein.');
     }
