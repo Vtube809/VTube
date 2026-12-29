@@ -23,7 +23,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="vtube-icon-192-transparent.png">
 <link rel="apple-touch-icon" href="vtube-icon-192-transparent.png">
-<link rel="stylesheet" href="app.css?v=34">
+<link rel="stylesheet" href="app.css?v=36">
 <title>VTube — Watch • Create • Share</title>
 <script>
 (function () {
@@ -161,6 +161,21 @@
   </div>
 </div>
 
+<div class="install-popup-backdrop" id="installPopup" hidden role="dialog" aria-modal="true" aria-labelledby="installPopupTitle">
+  <div class="install-popup-card">
+    <button class="popup-close-btn" id="installPopupClose" type="button" aria-label="Close">×</button>
+    <img src="vtube-icon-192-transparent.png" alt="VTube" class="install-popup-logo">
+    <h3 id="installPopupTitle">VTube App Install Karein</h3>
+    <p id="installPopupDesc">Fast full-screen experience aur saare Like, Share, Comment buttons ke liye VTube ko Chrome mein kholkar install karein.</p>
+    <a class="install-popup-primary" id="installPopupChromeBtn" href="#">🌐 Open in Chrome &amp; Install</a>
+    <button class="install-popup-primary" id="installPopupNativeBtn" type="button" hidden>📲 Install VTube App</button>
+    <div class="install-popup-row">
+      <button class="install-popup-secondary" id="installPopupCopyBtn" type="button">Copy Link</button>
+      <button class="install-popup-secondary" id="installPopupLaterBtn" type="button">Baad mein</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet-backdrop" id="sheetBackdrop" role="dialog" aria-modal="true">
   <div class="sheet">
     <div class="sheet-head">
@@ -226,6 +241,6 @@
 </div>
 
 <script src="supabase-config.js" onerror="window.VTUBE_SUPABASE=null"></script>
-<script type="module" src="app.js?v=33"></script>
+<script type="module" src="app.js?v=36"></script>
 </body>
 </html>

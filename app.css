@@ -50,7 +50,7 @@ button {
   top: 0;
   left: 0;
   right: 0;
-  z-index: 12;
+  z-index: 30;
   height: 58px;
   padding: 0 8px;
   display: flex;
@@ -58,6 +58,8 @@ button {
   gap: 4px;
   background: linear-gradient(180deg, rgba(25, 0, 47, 0.25) 0%, rgba(25, 0, 47, 0) 100%);
   pointer-events: none;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
 }
 
 .top-header > * {
@@ -200,6 +202,7 @@ main {
 
 .feed-card {
   position: relative;
+  isolation: isolate;
   width: 100%;
   height: calc(100dvh - 68px);
   min-height: 520px;
@@ -212,6 +215,7 @@ main {
 .feed-card video {
   position: absolute;
   inset: 0;
+  z-index: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -331,6 +335,7 @@ main {
 .stage {
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: linear-gradient(180deg, rgba(16, 0, 31, 0) 0%, rgba(16, 0, 31, 0) 76%, rgba(16, 0, 31, 0.48) 100%);
   pointer-events: none;
 }
@@ -390,7 +395,9 @@ main {
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  z-index: 10;
+  z-index: 25;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
 }
 .actions[hidden],
 body:not(.home-active) .fixed-actions {
@@ -498,8 +505,10 @@ video::-internal-media-controls-download-button {
   left: 12px;
   right: 62px;
   bottom: 8px;
-  z-index: 4;
+  z-index: 15;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.94);
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
 }
 
 .creator-line {
@@ -1196,6 +1205,113 @@ html.force-mobile .bottom-nav {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
+/* Centered Install VTube popup modal for vivo/non-Chrome & referral links */
+.install-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(10, 0, 22, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.install-popup-backdrop[hidden] {
+  display: none !important;
+}
+
+.install-popup-card {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  border-radius: 22px;
+  padding: 24px 20px 20px;
+  background: linear-gradient(155deg, #2b0750 0%, #4b0d84 55%, #1d0436 100%);
+  border: 1px solid rgba(255, 212, 90, 0.65);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  text-align: center;
+  color: var(--white);
+}
+
+.popup-close-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--white);
+  font-size: 20px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.install-popup-logo {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  margin: 0 auto 10px;
+  display: block;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
+}
+
+.install-popup-card h3 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.install-popup-card p {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #e9d8ff;
+}
+
+.install-popup-primary {
+  display: block;
+  width: 100%;
+  text-decoration: none;
+  background: linear-gradient(100deg, #ffdd73, #ffb703);
+  color: #210047;
+  font-weight: 900;
+  font-size: 14.5px;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  box-shadow: 0 6px 18px rgba(255, 183, 3, 0.35);
+}
+
+.install-popup-primary[hidden] {
+  display: none !important;
+}
+
+.install-popup-row {
+  display: flex;
+  gap: 8px;
+}
+
+.install-popup-secondary {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: var(--white);
+  font-size: 12.5px;
+  font-weight: 700;
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+
+.install-popup-secondary[hidden] {
+  display: none !important;
+}
+
 /* When a phone forces Chrome "Desktop site" (~980px layout), scale UI chrome back to real phone size. */
 html.desktop-spoof .top-header,
 html.desktop-spoof .bottom-nav,
@@ -1203,7 +1319,8 @@ html.desktop-spoof .actions,
 html.desktop-spoof .video-meta,
 html.desktop-spoof .sound-hint,
 html.desktop-spoof .chrome-banner,
-html.desktop-spoof .install-banner {
+html.desktop-spoof .install-banner,
+html.desktop-spoof .install-popup-card {
   zoom: var(--ui-scale, 1);
 }
 html.desktop-spoof .feed-scroller,

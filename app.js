@@ -431,7 +431,7 @@ function renderFeedCards(items, { statusNote = null } = {}) {
     const verified = v.creator?.isVerifiedCreator ? '<span class="verified" title="Verified Creator">●</span>' : '';
     const chipHtml = statusNote ? `<div class="status-chip">${escapeHtml(statusNote)}</div>` : '';
     const mediaHtml = v.playbackUrl
-      ? `<video src="${escapeHtml(v.playbackUrl)}" playsinline loop preload="metadata" controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback data-video-id="${escapeHtml(v.id)}"></video>`
+      ? `<video src="${escapeHtml(v.playbackUrl)}" playsinline webkit-playsinline x5-playsinline x5-video-player-fullscreen="false" loop preload="metadata" controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback data-video-id="${escapeHtml(v.id)}"></video>`
       : `<div class="creator-visual ${escapeHtml(v.theme || 'theme-purple')}">
            <div class="reel-orb a"></div>
            <div class="reel-orb b"></div>
@@ -1557,18 +1557,30 @@ function detectBrowserEnv() {
   const ua = navigator.userAgent || '';
   const isAndroid = /Android/i.test(ua);
   const isInApp = /FBAN|FBAV|Instagram|WhatsApp|Telegram|Line\/|MicroMessenger|Snapchat|Twitter|wv\)|; wv\)/i.test(ua);
-  const isOtherAndroidBrowser = /EdgA|OPR|SamsungBrowser|UCBrowser|MiuiBrowser|YaBrowser|Firefox|Brave/i.test(ua);
+  const isOtherAndroidBrowser = /VivoBrowser|HeyTapBrowser|ColorOSBrowser|OppoBrowser|RealmeBrowser|HuaweiBrowser|MQQBrowser|QQBrowser|EdgA|OPR|SamsungBrowser|UCBrowser|MiuiBrowser|YaBrowser|Firefox|Brave|DuckDuckGo/i.test(ua);
   const isChromeAndroid = isAndroid && /Chrome\/\d+/i.test(ua) && !isInApp && !isOtherAndroidBrowser;
-  return { isAndroid, isInApp, isChromeAndroid };
+  return { isAndroid, isInApp, isOtherAndroidBrowser, isChromeAndroid };
 }
 
 function buildChromeIntentUrl(targetHref) {
   const url = new URL(targetHref);
-  // Strip any flag that could cause an unnecessary prompt once inside Chrome
   url.searchParams.delete('open');
   const cleanUrl = url.toString();
   const pathWithQuery = `${url.host}${url.pathname}${url.search}${url.hash}`;
   return `intent://${pathWithQuery}#Intent;scheme=${url.protocol.replace(':', '')};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(cleanUrl)};end`;
+}
+
+function copyCurrentShareLink() {
+  const url = new URL(location.href);
+  url.searchParams.delete('open');
+  const text = url.toString();
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => showToast('Link copy ho gaya! Chrome mein paste karein.'))
+      .catch(() => showToast(text));
+  } else {
+    showToast('Browser menu se link copy karein');
+  }
 }
 
 function wirePwaInstall() {
@@ -1578,53 +1590,96 @@ function wirePwaInstall() {
   const copyRefLinkBtn = document.getElementById('copyRefLinkBtn');
   const closeChromeBanner = document.getElementById('closeChromeBanner');
   const closeInstallBanner = document.getElementById('closeInstallBanner');
+
+  const popup = document.getElementById('installPopup');
+  const popupTitle = document.getElementById('installPopupTitle');
+  const popupDesc = document.getElementById('installPopupDesc');
+  const popupChromeBtn = document.getElementById('installPopupChromeBtn');
+  const popupNativeBtn = document.getElementById('installPopupNativeBtn');
+  const popupCopyBtn = document.getElementById('installPopupCopyBtn');
+  const popupCloseBtn = document.getElementById('installPopupClose');
+  const popupLaterBtn = document.getElementById('installPopupLaterBtn');
+
   const params = new URLSearchParams(location.search);
   const isReferLink = params.has('ref') || params.has('video') || params.get('open') === 'chrome';
-  const { isAndroid, isInApp, isChromeAndroid } = detectBrowserEnv();
+  const { isAndroid, isInApp, isOtherAndroidBrowser, isChromeAndroid } = detectBrowserEnv();
 
-  if (isInstalled()) {
+  const hideAllInstallUI = () => {
     banner?.classList.remove('show');
     if (chromeBanner) chromeBanner.hidden = true;
+    if (popup) popup.hidden = true;
+  };
+
+  if (isInstalled()) {
+    hideAllInstallUI();
     return;
   }
 
-  // On Android in-app browsers (WhatsApp/Instagram/Facebook/Telegram) or non-Chrome browsers,
-  // direct the user to Google Chrome so the native "Install App" prompt works reliably.
-  if (isAndroid && !isChromeAndroid && (isInApp || isReferLink)) {
-    const intentUrl = buildChromeIntentUrl(location.href);
-    if (openChromeBtn) openChromeBtn.href = intentUrl;
+  const intentUrl = buildChromeIntentUrl(location.href);
+  if (openChromeBtn) openChromeBtn.href = intentUrl;
+  if (popupChromeBtn) popupChromeBtn.href = intentUrl;
+
+  const isNonChromeAndroid = isAndroid && !isChromeAndroid;
+
+  const showCenteredPopup = (mode) => {
+    if (!popup || isInstalled()) return;
+    try {
+      if (sessionStorage.getItem('vtube_popup_dismissed') === '1' && !isNonChromeAndroid) return;
+    } catch {}
+    if (mode === 'chrome-redirect') {
+      if (popupTitle) popupTitle.textContent = 'Chrome mein Kholein & Install Karein';
+      if (popupDesc) popupDesc.textContent = 'Is browser mein kuch buttons aur App Install properly kaam nahi karte. Neeche tap karke Chrome mein kholein!';
+      if (popupChromeBtn) popupChromeBtn.hidden = false;
+      if (popupNativeBtn) popupNativeBtn.hidden = true;
+      if (popupCopyBtn) popupCopyBtn.hidden = false;
+    } else {
+      if (popupTitle) popupTitle.textContent = 'VTube App Install Karein';
+      if (popupDesc) popupDesc.textContent = 'Fast full-screen videos aur smooth experience ke liye VTube ko apne mobile mein install karein.';
+      if (popupChromeBtn) popupChromeBtn.hidden = true;
+      if (popupNativeBtn) popupNativeBtn.hidden = false;
+      if (popupCopyBtn) popupCopyBtn.hidden = true;
+    }
+    popup.hidden = false;
+  };
+
+  const dismissPopup = () => {
+    if (popup) popup.hidden = true;
+    try { sessionStorage.setItem('vtube_popup_dismissed', '1'); } catch {}
+  };
+
+  popupCloseBtn?.addEventListener('click', dismissPopup);
+  popupLaterBtn?.addEventListener('click', dismissPopup);
+  popup?.addEventListener('click', (e) => {
+    if (e.target === popup) dismissPopup();
+  });
+  popupCopyBtn?.addEventListener('click', copyCurrentShareLink);
+  copyRefLinkBtn?.addEventListener('click', copyCurrentShareLink);
+
+  // On vivo/Oppo/Miui/Samsung/UC or in-app browsers (WhatsApp/Instagram/Facebook/Telegram),
+  // ALWAYS show the centered popup asking to open in Chrome & install, plus the bottom Chrome banner.
+  if (isNonChromeAndroid) {
     if (chromeBanner) chromeBanner.hidden = false;
     banner?.classList.remove('show');
+    showCenteredPopup('chrome-redirect');
 
     // Attempt a single automatic jump to Chrome when opened via a shared/referral link.
     try {
       const key = 'vtube_chrome_redirect_done';
-      if (isReferLink && !sessionStorage.getItem(key)) {
+      if ((isReferLink || isInApp || isOtherAndroidBrowser) && !sessionStorage.getItem(key)) {
         sessionStorage.setItem(key, '1');
-        setTimeout(() => {
-          window.location.href = intentUrl;
-        }, 350);
+        if (isReferLink) {
+          setTimeout(() => {
+            window.location.href = intentUrl;
+          }, 450);
+        }
       }
     } catch {
-      // sessionStorage may be blocked in strict webviews; banner button remains available
+      // sessionStorage blocked; popup button remains available
     }
   }
 
   closeChromeBanner?.addEventListener('click', () => {
     if (chromeBanner) chromeBanner.hidden = true;
-  });
-
-  copyRefLinkBtn?.addEventListener('click', () => {
-    const url = new URL(location.href);
-    url.searchParams.delete('open');
-    const text = url.toString();
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(text)
-        .then(() => showToast('Link copy ho gaya! Chrome mein paste karein.'))
-        .catch(() => showToast(text));
-    } else {
-      showToast('Browser menu se link copy karein');
-    }
   });
 
   closeInstallBanner?.addEventListener('click', () => {
@@ -1634,49 +1689,51 @@ function wirePwaInstall() {
 
   const canShowInstall = () => {
     if (isInstalled()) return false;
-    if (chromeBanner && !chromeBanner.hidden) return false;
+    if (isNonChromeAndroid) return false;
     try {
       if (sessionStorage.getItem('vtube_install_dismissed') === '1') return false;
     } catch {}
     return true;
   };
 
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    state.deferredPrompt = e;
-    if (canShowInstall()) banner?.classList.add('show');
-  });
-
-  // When a customer opens a referral link directly in Chrome, show the install prompt clearly.
-  if (isChromeAndroid && isReferLink && canShowInstall()) {
-    setTimeout(() => {
-      if (canShowInstall()) banner?.classList.add('show');
-    }, 1500);
-  }
-
-  document.getElementById('installBtn')?.addEventListener('click', async () => {
+  const triggerNativeInstall = async () => {
     if (state.deferredPrompt) {
       state.deferredPrompt.prompt();
       await state.deferredPrompt.userChoice;
       state.deferredPrompt = null;
-      banner?.classList.remove('show');
+      hideAllInstallUI();
     } else {
       showToast('Chrome menu ⋮ mein "Install app" ya "Add to Home screen" chunein.');
     }
+  };
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    state.deferredPrompt = e;
+    if (canShowInstall()) {
+      banner?.classList.add('show');
+      if (isReferLink) showCenteredPopup('native-install');
+    }
   });
 
+  // When a customer opens a referral link directly in Chrome, show the centered install popup too.
+  if (isChromeAndroid && isReferLink && canShowInstall()) {
+    setTimeout(() => {
+      if (canShowInstall()) showCenteredPopup('native-install');
+    }, 1200);
+  }
+
+  document.getElementById('installBtn')?.addEventListener('click', triggerNativeInstall);
+  popupNativeBtn?.addEventListener('click', triggerNativeInstall);
+
   window.addEventListener('appinstalled', () => {
-    banner?.classList.remove('show');
-    if (chromeBanner) chromeBanner.hidden = true;
+    hideAllInstallUI();
     state.deferredPrompt = null;
     showToast('VTube install ho gaya!');
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (isInstalled()) {
-      banner?.classList.remove('show');
-      if (chromeBanner) chromeBanner.hidden = true;
-    }
+    if (isInstalled()) hideAllInstallUI();
   });
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
