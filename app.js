@@ -1749,15 +1749,11 @@ function wirePwaInstall() {
     e.preventDefault();
     state.deferredPrompt = e;
     if (canShowInstall()) {
-      if (isReferLink || (popup && !popup.hidden)) {
-        showCenteredPopup('native-install');
-      } else {
-        banner?.classList.add('show');
-      }
+      showCenteredPopup('native-install');
     }
   });
 
-  // When a customer opens a referral link directly in Chrome, show ONLY the centered install popup.
+  // When a customer opens a referral link directly in Chrome, show the centered install popup too.
   if (isChromeAndroid && isReferLink && canShowInstall()) {
     setTimeout(() => {
       if (canShowInstall()) showCenteredPopup('native-install');
